@@ -1,0 +1,1906 @@
+(function () {
+  'use strict';
+
+  const ITEMS = window.DATA.items;
+  const I = window.ICONS;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  const IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+  const SHORTCUT = IS_MAC ? '⌘\\' : 'Ctrl+\\';
+
+  /* Pane size ranges (content width, excluding the 56px icon strip) */
+  const RANGES = {
+    compact: { min: 280, max: 319, def: 280, label: 'Compact', icon: 'sizeCompact' },
+    medium:  { min: 320, max: 480, def: 360, label: 'Medium',  icon: 'sizeNormal' },
+    wide:    { min: 481, max: 720, def: 640, label: 'Wide',    icon: 'sizeWide' }
+  };
+  const PANE_MIN = 280, PANE_MAX = 720, SMALL_WINDOW = 1250;
+  const rangeOf = (w) => (w < 320 ? 'compact' : w <= 480 ? 'medium' : 'wide');
+  const isSmall = () => (window.__PREVIEW_W || window.innerWidth) < SMALL_WINDOW; // __PREVIEW_W: scaled preview build only
+  const maxW = () => (isSmall() ? 480 : PANE_MAX);
+  const clampW = (w) => Math.round(Math.min(maxW(), Math.max(PANE_MIN, w)));
+
+  const TABS = {
+    sessions:  { label: 'Sessions',  icon: 'sessions' },
+    notebook:  { label: 'Notebook',  icon: 'notebook' },
+    resources: { label: 'Resources', icon: 'resources' }
+  };
+  const NAV = [
+    { id: 'all', label: 'All items', icon: 'grid' },
+    { id: 'studies', label: 'Studies', icon: 'studies', item: 'study' },
+    { id: 'books', label: 'Books', icon: 'books', item: 'ebook' },
+    { id: 'plans', label: 'Plans', icon: 'plans' },
+    { id: 'events', label: 'Events', icon: 'events', item: 'event' },
+    { id: 'downloads', label: 'Downloads', icon: 'downloads' }
+  ];
+  const TYPE_META = {
+    highlight: { label: 'Highlight', plural: 'Highlights', icon: 'highlighter' },
+    note:      { label: 'Note',      plural: 'Notes',      icon: 'pen' },
+    bookmark:  { label: 'Bookmark',  plural: 'Bookmarks',  icon: 'bookmark' },
+    response:  { label: 'Response',  plural: 'Responses',  icon: 'bubble' },
+    markup:    { label: 'Markup',    plural: 'Markups',    icon: 'squiggle' }
+  };
+  const COLORS = {
+    yellow: { bg: 'rgba(253,181,40,.32)',  solid: '#fdb528' },
+    blue:   { bg: 'rgba(124,196,245,.32)', solid: '#7cc4f5' },
+    green:  { bg: 'rgba(143,209,158,.32)', solid: '#8fd19e' },
+    pink:   { bg: 'rgba(242,154,160,.32)', solid: '#f29aa0' }
+  };
+  const PDF_IDS = { 'viewer-guide': 0, 'leader-guide': 1, devotional: 2, 'memory-verse-cards': 3, 'discussion-slides': 4 };
+  const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+  const DL_TOAST = 'Saved to your Downloads folder';
+  const STORE_TOAST = 'This would open the Lifeway store in your browser.';
+  const UPNEXT_SECS = 10;
+
+  /* ---------- State from URL ---------- */
+  const params = new URLSearchParams(window.__PREVIEW_PARAMS || location.search);
+  const pick = (k, allowed, def) => (allowed.includes(params.get(k)) ? params.get(k) : def);
+  const parseTime = (v) => {
+    if (v == null || v === '') return null;
+    if (/^\d+$/.test(v)) return parseInt(v, 10);
+    const m = /^(\d+):(\d{1,2})$/.exec(v);
+    return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+  };
+  const tabParam = params.get('tab') === 'contents' ? 'sessions' : params.get('tab');
+  const parseWidth = (v) => {
+    if (v === 'normal' || v === 'medium') return RANGES.medium.def;
+    if (v === 'compact') return RANGES.compact.def;
+    if (v === 'wide') return RANGES.wide.def;
+    if (/^\d+$/.test(v || '')) return parseInt(v, 10);
+    return RANGES.medium.def;
+  };
+
+  const state = {
+    item: pick('item', Object.keys(ITEMS), 'study'),
+    view: pick('view', ['detail', 'player', 'workbook', 'reader'], 'detail'),
+    paneOpen: pick('pane', ['open', 'closed'], 'open') === 'open',
+    tab: Object.keys(TABS).includes(tabParam) ? tabParam : 'sessions',
+    paneW: parseWidth(params.get('width')),
+    playing: false, speed: 1, cc: false, ended: false,
+    mediaItem: null,       // item whose video is loaded
+    clip: null,            // extra video playing
+    docked: false,         // video shown at the top of the pane
+    dockBar: false,        // docked video collapsed to a slim bar
+    dockBarAuto: false,    // bar was collapsed automatically by a PDF
+    mini: null,            // { x, y } custom position of the floating mini-player
+    backTo: null,          // { page } — player back arrow returns to the workbook
+    upNext: null,          // { n, left }
+    wbPage: null,
+    page: ITEMS.ebook.defaultPage,
+    focus: null,
+    pdf: null, pdfPrev: null,
+    resView: null, resGroup: null,
+    nb: { filter: 'all', color: null, order: 'session', density: 'cards', q: '', menuId: null, viewMenu: false, editing: null, srcCollapsed: new Set() },
+    mainPdf: null, mainPdfBack: null,
+    tbMenu: null,          // open toolbar menu: pages | contents
+    fontStep: 1
+  };
+  if (isSmall() && state.paneW > 480) state.paneW = rangeOf(state.paneW) === 'wide' ? RANGES.medium.def : 480;
+  state.paneW = clampW(state.paneW);
+
+  function initProgress(item, current, t) {
+    item.current = current;
+    item.expanded = new Set();
+    item.sessions.forEach((s) => { s.done = s.n < current; s.watched = s.done ? s.secs : 0; });
+    const c = item.sessions[current - 1];
+    c.watched = t != null ? Math.min(t, c.secs - 1) : current === item.defaultSession ? item.defaultWatched : 0;
+  }
+  Object.values(ITEMS).forEach((it) => {
+    if (it.kind === 'ebook') return;
+    if (it.id === state.item) {
+      let n = parseInt(params.get('session'), 10);
+      if (!(n >= 1 && n <= it.sessions.length)) n = it.defaultSession;
+      initProgress(it, n, parseTime(params.get('t')));
+    } else initProgress(it, it.defaultSession, null);
+  });
+  {
+    const p = parseInt(params.get('page'), 10);
+    if (state.item === 'ebook' && p >= 1 && p <= ITEMS.ebook.pages) state.page = p;
+    if (state.item === 'study' && p >= 1 && p <= 160) state.wbPage = p;
+  }
+  if (state.item === 'ebook') state.view = 'reader';
+  else if (state.view === 'reader') state.view = 'detail';
+
+  /* ---------- Helpers ---------- */
+  const IT = () => ITEMS[state.item];
+  const isBook = () => IT().kind === 'ebook';
+  const SESS = () => IT().sessions;
+  const TOTAL = () => SESS().length;
+  const cur = () => SESS()[IT().current - 1];
+  const MI = () => ITEMS[state.mediaItem || state.item];
+  const MCUR = () => MI().sessions[MI().current - 1];
+  const sameItem = () => !state.mediaItem || state.mediaItem === state.item;
+  const doneCount = () => SESS().filter((s) => s.done).length;
+  const minsLeft = (s) => Math.max(1, Math.floor((s.secs - s.watched) / 60));
+  const pad = (n) => String(n).padStart(2, '0');
+  const fmt = (sec) => {
+    sec = Math.floor(sec);
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+  };
+  const isNew = () => !isBook() && doneCount() === 0 && SESS().every((s) => s.watched === 0);
+  const studyProgress = () => {
+    if (isBook()) return state.page / IT().pages;
+    const c = cur();
+    return Math.min(1, (doneCount() + (c.done ? 0 : c.watched / c.secs)) / TOTAL());
+  };
+  const speedLabel = () => (Number.isInteger(state.speed) ? state.speed.toFixed(1) : String(state.speed)) + '×';
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const hasVideo = () => state.view === 'player' || state.docked;
+  const isLoaded = (s) => hasVideo() && !state.clip && state.mediaItem === state.item && s.n === IT().current;
+  const tabLabel = (t) => (t === 'sessions' && isBook() ? 'Contents' : TABS[t].label);
+  // Tabs with nothing in them are hidden (e.g. the eBook has no Resources, the event has no notebook entries)
+  Object.values(ITEMS).forEach((it) => { it.hasNotebook = it.notebook.length > 0; });
+  const visibleTabs = () => Object.keys(TABS).filter((t) => t === 'sessions' || (t === 'notebook' ? IT().hasNotebook : !!IT().resources));
+  const ensureTab = () => { if (!visibleTabs().includes(state.tab)) state.tab = 'sessions'; };
+  const chapterOf = (p) => { const ch = ITEMS.ebook.chapters; let c = ch[0]; ch.forEach((x) => { if (p >= x.page) c = x; }); return c; };
+  const mediaTitle = () => (state.clip ? state.clip.title : `Session ${MCUR().n} · ${MCUR().title}`);
+
+  const wbSessionOf = (p) => { const st = ITEMS.study.workbook.starts; let n = 1; st.forEach((s, i) => { if (p >= s) n = i + 1; }); return n; };
+  const wbDayOf = (p) => {
+    const e = ITEMS.study.notebook.find((x) => x.src.kind === 'workbook' && x.src.page === p && x.src.day);
+    if (e) return e.src.day;
+    const start = ITEMS.study.workbook.starts[wbSessionOf(p) - 1];
+    return Math.min(5, Math.max(1, Math.floor((p - start) / 3.5) + 1));
+  };
+  const readingFor = (s) => s.contents.find((x) => x.kind === 'reading');
+  const continuePage = () => {
+    const s = ITEMS.study.sessions[ITEMS.study.current - 1];
+    const r = readingFor(s);
+    return r ? { page: r.page, day: r.day } : { page: ITEMS.study.workbook.starts[s.n - 1], day: 1 };
+  };
+
+  /* ---------- URL sync ---------- */
+  function syncURL() {
+    const p = new URLSearchParams();
+    p.set('item', state.item);
+    p.set('view', state.view);
+    p.set('pane', state.paneOpen ? 'open' : 'closed');
+    p.set('tab', isBook() && state.tab === 'sessions' ? 'contents' : state.tab);
+    const r = rangeOf(state.paneW);
+    p.set('width', state.paneW === RANGES[r].def ? r : String(state.paneW));
+    if (isBook()) p.set('page', state.page);
+    else {
+      p.set('session', IT().current);
+      if (state.view === 'workbook' && state.wbPage) p.set('page', state.wbPage);
+    }
+    if (state.playing) p.set('playing', '1');
+    if (state.docked) p.set('docked', '1');
+    if (state.pdf && state.pdf.id) p.set('pdf', state.pdf.id);
+    try { history.replaceState(null, '', `${location.pathname}?${p.toString()}`); } catch (_) { /* sandboxed preview */ }
+  }
+
+  /* ---------- Toast ---------- */
+  let toastTimer;
+  function toast(msg, action) {
+    const t = $('#toast');
+    t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button" class="toast-btn">${action.label}</button>` : ''}`;
+    t.classList.add('show');
+    t.classList.toggle('has-action', !!action);
+    if (action) $('.toast-btn', t).addEventListener('click', () => { action.fn(); t.classList.remove('show'); });
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), action ? 6000 : 2400);
+  }
+
+  /* ---------- App nav ---------- */
+  function renderNav() {
+    $('#appnav-list').innerHTML = NAV.map((n) => {
+      const active = n.item === state.item;
+      return `<li><button type="button" class="nav-item ${active ? 'is-active' : ''}" ${n.item ? `data-action="nav-item" data-item="${n.item}"` : 'aria-disabled="true"'} ${active ? 'aria-current="page"' : ''}>${I[n.icon]}<span>${n.label}</span></button></li>`;
+    }).join('');
+    $$('[data-icon]').forEach((el) => (el.innerHTML = I[el.dataset.icon]));
+  }
+
+  /* =====================================================================
+     MAIN VIEWS
+     ===================================================================== */
+  function segBar() {
+    return `<div class="segbar" aria-hidden="true">${SESS().map((s) => `<span><i style="width:${s.done ? 100 : (s.watched / s.secs) * 100}%"></i></span>`).join('')}</div>`;
+  }
+  function heroCTA() {
+    const c = cur(), T = TOTAL(), S = SESS();
+    if (doneCount() === T) return { label: 'Watch again · Session 1', sub: 'All sessions complete', progress: `All ${T} sessions complete` };
+    if (c.watched > 0 && !c.done) return { label: `Resume Session ${c.n} · ${c.title}`, sub: `Picks up at ${fmt(c.watched)}`, progress: `Session ${c.n} of ${T} in progress · ${minsLeft(c)} min left` };
+    if (isNew()) return { label: `Start Session 1 · ${S[0].title}`, sub: `${S[0].min} min`, progress: `${T} sessions · Not started yet` };
+    return { label: `Start Session ${c.n} · ${c.title}`, sub: `${c.min} min`, progress: `${doneCount()} of ${T} sessions complete · Session ${c.n} up next` };
+  }
+
+  function renderDetail() {
+    const it = IT(), cta = heroCTA();
+    const cp = it.id === 'study' ? continuePage() : null;
+    return `
+      <div class="detail">
+        <header class="player-head detail-head">
+          <button type="button" class="icon-btn sm" data-action="library" aria-label="Back to My Library">${I.back}</button>
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <button type="button" class="crumb-link" data-action="library">My Library</button>
+            <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${it.title}</span>
+          </nav>
+        </header>
+        <section class="hero" aria-labelledby="item-title">
+          <div class="cover" style="background:${it.cover}" role="img" aria-label="${it.title} cover art (placeholder)"></div>
+          <div class="hero-body">
+            <div class="eyebrow">${it.eyebrow}</div>
+            <h1 id="item-title">${it.title}</h1>
+            <p class="authors">${it.byline}</p>
+            <p class="meta">${it.metaLine}</p>
+            <p class="desc">${it.description}</p>
+            ${segBar()}
+            <p class="progress-label">${cta.progress}</p>
+            <div class="hero-actions">
+              <button type="button" class="btn-primary" data-action="resume"><span class="btn-ico">${I.play}</span><span class="btn-text"><b>${esc(cta.label)}</b><small>${cta.sub}</small></span></button>
+              <button type="button" class="btn-outline-light" data-action="share">Share</button>
+            </div>
+          </div>
+        </section>
+        <div class="detail-body">
+        <div class="filerow">
+          <div class="pdf-badge" aria-hidden="true">PDF</div>
+          <div class="filerow-text"><b>${it.pdf.title}</b><small>${it.pdf.sub}</small></div>
+          <div class="filerow-actions">
+            <button type="button" class="btn-outline sm" data-action="pdf-view">View</button>
+            <button type="button" class="btn-outline sm" data-action="download">Download</button>
+          </div>
+        </div>
+        ${it.book ? `
+        <div class="filerow">
+          <div class="book-thumb" style="background:${it.cover}" aria-hidden="true"></div>
+          <div class="filerow-text"><b>${it.book.title}</b><small>Book · pick up at p. ${cp.page} · opens in the reader</small></div>
+          <div class="filerow-actions"><button type="button" class="btn-outline sm" data-action="open-workbook" data-page="${cp.page}">Open</button></div>
+        </div>` : ''}
+        <section class="about">
+          <h2>${it.aboutTitle}</h2><p>${it.about}</p>
+          <div class="overline">${it.chipsLabel}</div>
+          <ul class="chips">${it.chips.map((b) => `<li>${b}</li>`).join('')}</ul>
+        </section>
+        </div>
+      </div>`;
+  }
+
+  /* ---------- Player ---------- */
+  const playerMedia = () => (state.clip ? { obj: state.clip, secs: state.clip.secs } : { obj: MCUR(), secs: MCUR().secs });
+
+  // End-of-video overlay (main player and docked player)
+  function endcardHTML() {
+    const it = MI(), c = MCUR();
+    if (state.clip) {
+      return `<div class="overline light">Extra complete</div><b class="endcard-title">${state.clip.title}</b>
+        <button type="button" class="btn-primary sm" data-action="play-session" data-n="${c.n}"><span class="btn-ico">${I.play}</span><span class="btn-text"><b>Back to Session ${c.n} video</b></span></button>`;
+    }
+    if (state.upNext) {
+      const next = it.sessions[state.upNext.n - 1];
+      const frac = state.upNext.left / UPNEXT_SECS;
+      return `<div class="upnext" role="dialog" aria-label="Up next">
+        <div class="upnext-top">
+          <span class="upnext-ring"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="3"/>
+            <circle data-bind="upnext-arc" cx="18" cy="18" r="15" fill="none" stroke="var(--brand)" stroke-width="3" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="${94.25 * (1 - frac)}" transform="rotate(-90 18 18)"/></svg>
+            <b data-bind="upnext-num">${state.upNext.left}</b></span>
+          <span><span class="overline light">Up next in <span data-bind="upnext-left">${state.upNext.left}</span>s</span><b class="upnext-title">Session ${next.n} · ${next.title}</b></span>
+        </div>
+        <div class="upnext-actions">
+          <button type="button" class="btn-primary sm" data-action="upnext-play"><span class="btn-ico">${I.playSm}</span><span class="btn-text"><b>Play now</b></span></button>
+          <button type="button" class="btn-outline-light sm" data-action="upnext-cancel">Cancel</button>
+        </div></div>`;
+    }
+    if (!it.sessions[c.n]) {
+      return `<div class="overline light">All sessions complete</div><b class="endcard-title">You finished ${it.title}</b>
+        <button type="button" class="btn-outline-light sm" data-action="back">Back to overview</button>`;
+    }
+    return ''; // cancelled: plain ended video
+  }
+
+  function renderPlayer() {
+    const it = IT(), c = cur(), T = TOTAL(), clip = state.clip;
+    const media = playerMedia();
+    const pct = (media.obj.watched / media.secs) * 100;
+    const crumb = clip ? clip.title : `Session ${c.n} of ${T}`;
+    const title = clip ? clip.title : `Session ${c.n} · ${c.title}`;
+    const meta = clip ? `${it.title} · ${clip.context} · ${clip.sub}` : `${it.title} · ${c.speaker || it.leadPerson} · ${c.min} min`;
+    const backLabel = state.backTo ? `Back to Workbook · p. ${state.backTo.page}` : `Back to ${it.title}`;
+    const ec = state.ended ? endcardHTML() : '';
+    return `
+      <div class="player-view">
+        <header class="player-head">
+          <button type="button" class="icon-btn sm" data-action="back" aria-label="${backLabel}" data-tip="${backLabel}" data-tip-pos="bottom-start">${I.back}</button>
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <button type="button" class="crumb-link" data-action="back-detail">${it.title}</button>
+            <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${crumb}</span>
+          </nav>
+        </header>
+        <div class="video ${state.playing ? 'is-playing' : ''}" id="video" data-action="toggle-play" aria-label="Video player">
+          <div class="video-bg"></div>
+          <div class="video-caption" ${state.cc ? '' : 'hidden'}>[Placeholder captions]</div>
+          <button type="button" class="center-btn" data-action="toggle-play" data-bind="play-btn" aria-label="${state.playing ? 'Pause' : 'Play'}">${state.playing ? I.pause : I.play}</button>
+          <div class="endcard" data-bind="endcard" ${ec ? '' : 'hidden'} data-action="noop">${ec}</div>
+          <div class="controls" data-action="noop">
+            <div class="scrub" id="scrub" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="${media.secs}" aria-valuenow="${Math.floor(media.obj.watched)}" aria-valuetext="${fmt(media.obj.watched)} of ${fmt(media.secs)}">
+              <div class="scrub-track"><div class="scrub-fill" data-bind="fill" style="width:${pct}%"></div></div>
+              <div class="scrub-knob" data-bind="knob" style="left:${pct}%"></div>
+            </div>
+            <div class="ctrl-row">
+              <button type="button" class="ctrl-btn" data-action="toggle-play" data-bind="play-btn" aria-label="${state.playing ? 'Pause' : 'Play'}">${state.playing ? I.pause : I.play}</button>
+              <span class="time" data-bind="time">${fmt(media.obj.watched)} / ${fmt(media.secs)}</span>
+              <span class="spacer"></span>
+              <button type="button" class="ctrl-btn text" data-action="speed" aria-label="Playback speed">${speedLabel()}</button>
+              <button type="button" class="ctrl-btn" data-action="cast" aria-label="Cast to a device" data-tip="Cast" data-tip-pos="top">${I.cast}</button>
+              <button type="button" class="ctrl-btn text ${state.cc ? 'is-on' : ''}" data-action="cc" aria-pressed="${state.cc}" aria-label="Closed captions">CC</button>
+              <button type="button" class="ctrl-btn" data-action="fullscreen" aria-label="Full screen">${document.fullscreenElement ? I.exitFullscreen : I.fullscreen}</button>
+            </div>
+          </div>
+        </div>
+        <div class="player-meta"><h1>${title}</h1><p>${meta}</p></div>
+      </div>`;
+  }
+
+  /* ---------- Workbook page (study) ---------- */
+  function markupThumb() {
+    return `<svg class="markup-thumb" viewBox="0 0 64 44" aria-hidden="true"><rect width="64" height="44" rx="4" fill="#fff" stroke="#dcdcdc"/>
+      <path d="M8 10h40M8 17h46M8 24h34M8 31h42" stroke="#c9c9c9" stroke-width="2.4" stroke-linecap="round"/>
+      <ellipse cx="25" cy="24" rx="20" ry="6" fill="none" stroke="#e09b14" stroke-width="1.6"/><path d="M8 35h28" stroke="#e09b14" stroke-width="1.6"/></svg>`;
+  }
+  function pageEntriesHTML(entries) {
+    return entries.map((e) => {
+      const focus = e.id === state.focus ? 'is-focus' : '';
+      if (e.type === 'highlight') return `<div class="pg-hl ${focus}" data-entry="${e.id}" style="--hl:${COLORS[e.color].bg}"><p class="pg-quote">“${esc(e.text)}”</p>${e.note ? `<small>Your note: ${esc(e.note)}</small>` : ''}</div>`;
+      if (e.type === 'response') return `<div class="pg-reflect ${focus}" data-entry="${e.id}"><b>Reflect</b><p>${esc(e.question)}</p><div class="pg-answer">${esc(e.text)}</div></div>`;
+      if (e.type === 'markup') return `<div class="pg-markup ${focus}" data-entry="${e.id}">${markupThumb()}<small>Your markup · ${esc(e.text)}</small></div>`;
+      if (e.type === 'bookmark') return '';
+      return `<div class="pg-note ${focus}" data-entry="${e.id}">${I.pen}<span><b>Your note</b> ${esc(e.text)}</span></div>`;
+    }).join('');
+  }
+
+  function renderWorkbook() {
+    const it = ITEMS.study;
+    const p = state.wbPage || continuePage().page;
+    const n = wbSessionOf(p), s = it.sessions[n - 1], day = wbDayOf(p);
+    const entries = it.notebook.filter((e) => e.src.kind === 'workbook' && e.src.page === p);
+    const hasReflect = entries.some((e) => e.type === 'response');
+    const next = it.sessions[n];
+    return `
+      <div class="player-view doc-view">
+        <header class="player-head">
+          <button type="button" class="icon-btn sm" data-action="back-detail" aria-label="Back to ${it.title}">${I.back}</button>
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <button type="button" class="crumb-link" data-action="back-detail">${it.title}</button>
+            <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${it.book.title}</span>
+          </nav>
+          <span class="spacer"></span>${resumeChip()}
+        </header>
+        ${renderDocToolbar('workbook')}
+        <div class="reader-wrap">
+          <article class="page-card" style="--fs:${FONT_STEPS[state.fontStep]}">
+            ${isPageBookmarked('workbook', p) ? RIBBON : ''}
+            <div class="overline accent-text">Session ${n} · Day ${day} of 5</div>
+            <h1 class="page-title">${s.title}</h1>
+            <p>This is placeholder reading content for page ${p} of the workbook. The real study text will be added later in testing.</p>
+            ${pageEntriesHTML(entries.filter((e) => e.type !== 'response'))}
+            <p>A short paragraph stands in for the day’s teaching. Read slowly and note anything that stands out to you.</p>
+            <blockquote class="pg-verse">“A placeholder verse appears here.”</blockquote>
+            <p>One more placeholder paragraph to fill out the page and give the reader something to scroll.</p>
+            ${next ? `<button type="button" class="pg-video" data-action="wb-watch" data-n="${next.n}"><span class="pg-video-ico">${I.playSm}</span><span><b>Watch Session ${next.n} video</b><small>${next.title} · ${next.min} min</small></span></button>` : ''}
+            ${hasReflect ? pageEntriesHTML(entries.filter((e) => e.type === 'response')) : `
+              <div class="pg-reflect"><b>Reflect</b><p>Where have you noticed something new this week?</p><textarea rows="3" placeholder="Write your answer" aria-label="Your answer"></textarea></div>`}
+            <div class="page-num">${p}</div>
+          </article>
+          <div class="page-nav">
+            <button type="button" class="btn-outline sm" data-action="wb-page" data-page="${p - 1}" ${p <= 1 ? 'disabled' : ''}>← Previous</button>
+            <button type="button" class="btn-outline sm" data-action="wb-page" data-page="${p + 1}" ${p >= it.workbook.pages ? 'disabled' : ''}>Next →</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /* ---------- eBook reader ---------- */
+  function renderReader() {
+    const it = ITEMS.ebook, p = state.page, ch = chapterOf(p);
+    const entries = it.notebook.filter((e) => e.src.page === p);
+    const bm = entries.find((e) => e.type === 'bookmark');
+    return `
+      <div class="player-view doc-view">
+        <header class="player-head">
+          <button type="button" class="icon-btn sm" data-action="library" aria-label="Back to My Library">${I.back}</button>
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <button type="button" class="crumb-link" data-action="library">My Library</button>
+            <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${it.title}</span>
+          </nav>
+          <span class="spacer"></span>${resumeChip()}
+        </header>
+        ${renderDocToolbar('ebook')}
+        <div class="reader-wrap">
+          <article class="page-card ${bm && bm.id === state.focus ? 'is-focus-page' : ''}" style="--fs:${FONT_STEPS[state.fontStep]}">
+            ${bm ? RIBBON : ''}
+            <div class="overline accent-text">Chapter ${ch.n} · ${ch.title}</div>
+            <p class="serif">Placeholder page ${p}. This text stands in for the eBook so the reader can move between pages during testing.</p>
+            ${pageEntriesHTML(entries)}
+            <p class="serif">A second placeholder paragraph fills out the page. Nothing here is taken from the real book.</p>
+            <p class="serif">One more short paragraph so the page has a natural length and a clear end.</p>
+            <div class="page-num">${p}</div>
+          </article>
+          <div class="page-nav">
+            <button type="button" class="btn-outline sm" data-action="ebook-page" data-page="${p - 1}" ${p <= 1 ? 'disabled' : ''}>← Previous</button>
+            <button type="button" class="btn-outline sm" data-action="ebook-page" data-page="${p + 1}" ${p >= it.pages ? 'disabled' : ''}>Next →</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderMain() {
+    const main = $('#main');
+    const v = state.view;
+    main.innerHTML = v === 'player' ? renderPlayer() : v === 'workbook' ? renderWorkbook() : v === 'reader' ? renderReader() : v === 'pdf' && state.mainPdf ? renderMainPdf() : renderDetail();
+    main.scrollTop = 0;
+    if (v === 'player') bindScrub();
+    if (v === 'pdf') bindPdfScroll('main');
+    const f = $('.is-focus', main);
+    if (f) requestAnimationFrame(() => f.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  }
+
+  /* =====================================================================
+     DOCKED VIDEO + MINI-PLAYER
+     ===================================================================== */
+  function soundBars() {
+    return `<span class="sound-bars ${state.playing ? 'is-on' : ''}" data-bind="bars" aria-label="${state.playing ? 'Audio playing' : 'Paused'}"><i></i><i></i><i></i><i></i></span>`;
+  }
+
+  function renderDock() {
+    const dock = $('#pane-dock'), mini = $('#mini');
+    const showDock = state.docked && state.paneOpen;
+    const showMini = state.docked && !state.paneOpen;
+    dock.hidden = !showDock;
+    mini.hidden = !showMini;
+    if (!state.docked) { dock.innerHTML = ''; mini.innerHTML = ''; return; }
+    const m = playerMedia(), pct = (m.obj.watched / m.secs) * 100;
+    const pp = `<span data-bind="play-ico">${state.playing ? I.pause : I.play}</span>`;
+    const ppLabel = state.playing ? 'Pause' : 'Play';
+    const ec = state.ended ? endcardHTML() : '';
+    const sub = state.clip ? `${MI().title} · Extra` : `${MI().title} · <span data-bind="live">${state.playing ? 'Playing' : 'Paused'}</span>`;
+
+    if (showDock && state.dockBar) {
+      dock.className = 'pane-dock is-bar';
+      dock.innerHTML = `
+        <button type="button" class="dock-thumb" data-action="toggle-play" aria-label="${ppLabel}" data-bind="play-btn-wrap"><span class="dock-thumb-bg"></span>${pp}</button>
+        <span class="dock-bar-text">
+          <b>${esc(mediaTitle())}</b>
+          <span class="dock-bar-line"><span class="mini-bar"><i data-bind="fill" style="width:${pct}%"></i></span><small data-bind="time">${fmt(m.obj.watched)} / ${fmt(m.secs)}</small></span>
+        </span>
+        ${soundBars()}
+        <button type="button" class="icon-btn sm" data-action="toggle-play" data-bind="play-btn" aria-label="${ppLabel}">${state.playing ? I.pause : I.play}</button>
+        <button type="button" class="icon-btn sm" data-action="dock-unbar" aria-label="Expand video" data-tip="Expand video" data-tip-pos="bottom">${I.chevron}</button>
+        <button type="button" class="icon-btn sm" data-action="dock-close" aria-label="Close video" data-tip="Close video" data-tip-pos="bottom-end">${I.close}</button>`;
+    } else if (showDock) {
+      dock.className = 'pane-dock';
+      dock.innerHTML = `
+        <div class="dock-video ${state.playing ? 'is-playing' : ''}" data-action="toggle-play">
+          <div class="video-bg"></div>
+          <div class="dock-controls">
+            <button type="button" class="seek-btn" data-action="seek-rel" data-d="-10" aria-label="Back 10 seconds" data-tip="Back 10 seconds" data-tip-pos="bottom">${I.back10}</button>
+            <button type="button" class="center-btn sm" data-action="toggle-play" data-bind="play-btn" aria-label="${ppLabel}">${state.playing ? I.pause : I.play}</button>
+            <button type="button" class="seek-btn" data-action="seek-rel" data-d="10" aria-label="Forward 10 seconds" data-tip="Forward 10 seconds" data-tip-pos="bottom">${I.fwd10}</button>
+          </div>
+          <span class="dock-time" data-bind="time">${fmt(m.obj.watched)} / ${fmt(m.secs)}</span>
+          <span class="dock-progress"><i data-bind="fill" style="width:${pct}%"></i></span>
+          <div class="endcard sm" data-bind="endcard" ${ec ? '' : 'hidden'} data-action="noop">${ec}</div>
+        </div>
+        <div class="dock-info">
+          <span class="dock-text"><b>${esc(mediaTitle())}</b><small>${sub}</small></span>
+          <span class="dock-actions">
+            <button type="button" class="icon-btn sm" data-action="dock-bar" aria-label="Collapse to bar" data-tip="Collapse to bar" data-tip-pos="bottom">${I.chevUp}</button>
+            <button type="button" class="icon-btn sm" data-action="dock-expand" aria-label="Open in main view" data-tip="Open in main view" data-tip-pos="bottom">${I.external}</button>
+            <button type="button" class="icon-btn sm" data-action="dock-close" aria-label="Close video" data-tip="Close video" data-tip-pos="bottom-end">${I.close}</button>
+          </span>
+        </div>`;
+    }
+
+    if (showMini) {
+      mini.innerHTML = `
+        <div class="mini-video ${state.playing ? 'is-playing' : ''}">
+          <div class="video-bg"></div>
+          <div class="mini-grip" data-bind="mini-grip" aria-hidden="true"></div>
+          <button type="button" class="center-btn sm" data-action="toggle-play" data-bind="play-btn" aria-label="${ppLabel}">${state.playing ? I.pause : I.play}</button>
+          <button type="button" class="mini-btn mini-expand" data-action="dock-expand" aria-label="Expand video" data-tip="Expand video" data-tip-pos="bottom">${I.fullscreen}</button>
+          <button type="button" class="mini-btn mini-close" data-action="dock-close" aria-label="Close video" data-tip="Close video" data-tip-pos="bottom-end">${I.close}</button>
+          <div class="mini-foot"><b>${esc(mediaTitle())}</b><small data-bind="time">${fmt(m.obj.watched)} / ${fmt(m.secs)}</small></div>
+          <span class="dock-progress"><i data-bind="fill" style="width:${pct}%"></i></span>
+          <div class="endcard sm" data-bind="endcard" ${ec ? '' : 'hidden'} data-action="noop">${ec}</div>
+        </div>`;
+      positionMini();
+    }
+  }
+
+  function positionMini() {
+    const mini = $('#mini');
+    if (mini.hidden) return;
+    // Layout offsets (relative to .workspace), so it also works under CSS zoom
+    const m = $('#main');
+    const left = m.offsetLeft, right = m.offsetLeft + m.offsetWidth, bottom = m.offsetTop + m.offsetHeight;
+    const w = 320, h = mini.offsetHeight || 200;
+    let x, y;
+    if (state.mini) { x = state.mini.x; y = state.mini.y; }
+    else { x = right - w - 16; y = bottom - h - 16; }
+    x = Math.min(right - w - 8, Math.max(left + 8, x));
+    y = Math.min(bottom - h - 8, Math.max(8, y));
+    mini.style.left = x + 'px';
+    mini.style.top = y + 'px';
+  }
+
+  // Drag the mini-player
+  document.addEventListener('pointerdown', (e) => {
+    const mini = e.target.closest('#mini');
+    if (!mini || e.target.closest('button')) return;
+    const start = { x: e.clientX, y: e.clientY, l: mini.offsetLeft, t: mini.offsetTop };
+    mini.setPointerCapture(e.pointerId);
+    mini.classList.add('is-dragging');
+    const move = (ev) => {
+      state.mini = { x: start.l + ev.clientX - start.x, y: start.t + ev.clientY - start.y };
+      positionMini();
+    };
+    const up = () => { mini.classList.remove('is-dragging'); mini.removeEventListener('pointermove', move); mini.removeEventListener('pointerup', up); };
+    mini.addEventListener('pointermove', move);
+    mini.addEventListener('pointerup', up);
+  });
+
+  /* =====================================================================
+     RIGHT PANE CHROME
+     ===================================================================== */
+  function buildChrome() {
+    $('#pane-sizes').innerHTML = Object.entries(RANGES).map(([k, r], i, arr) => `
+      <button type="button" class="size-btn" data-action="pane-width" data-range="${k}" aria-label="${r.label} (${r.def}px)" data-tip="${r.label}" data-tip-pos="${i === arr.length - 1 ? 'bottom-end' : 'bottom'}">${I[r.icon]}</button>`).join('');
+    $('#strip').innerHTML = `
+      <button type="button" class="strip-toggle" id="pane-toggle" data-action="pane-toggle" aria-controls="pane" data-tip-pos="left"></button>
+      <button type="button" class="strip-ring" id="strip-ring" data-action="pane-tab" data-tab="sessions" aria-controls="pane">
+        <span class="ring-wrap">
+          <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+            <circle cx="18" cy="18" r="14" fill="none" stroke="var(--border)" stroke-width="3.5"/>
+            <circle id="ring-arc" cx="18" cy="18" r="14" fill="none" stroke="var(--brand)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="87.96" stroke-dashoffset="87.96" transform="rotate(-90 18 18)"/>
+          </svg>
+          <span class="ring-num" id="ring-num" aria-hidden="true"></span>
+        </span>
+        <span class="ring-label" id="ring-label"></span>
+      </button>
+      <div class="strip-tabs" role="tablist" aria-orientation="vertical" aria-label="Panel tabs">
+        ${visibleTabs().map((k) => [k, TABS[k]]).map(([k, t]) => `
+          <button type="button" class="strip-tab" role="tab" data-action="pane-tab" data-tab="${k}" aria-controls="pane">
+            <span class="strip-ico">${I[t.icon]}${k === 'notebook' ? '<span class="badge" id="nb-badge"></span>' : ''}</span>
+            <span class="strip-lbl">${tabLabel(k)}</span>
+          </button>`).join('')}
+      </div>`;
+  }
+
+  function renderPaneHead() {
+    const left = $('#pane-head-left'), tools = $('#pane-tools');
+    if (state.pdf) {
+      left.innerHTML = `<button type="button" class="icon-btn sm" data-action="pdf-close" aria-label="Back to ${tabLabel(state.pdfPrev ? state.pdfPrev.tab : state.tab)}">${I.back}</button>
+        <h2 id="pane-title" class="pdf-title">${esc(state.pdf.title)}</h2>`;
+      tools.innerHTML = `
+        <button type="button" class="btn-chip" data-action="open-main" aria-label="Open in main view" data-tip="Open in main view" data-tip-pos="bottom-end">${I.external}<span>Open in main view</span></button>`;
+      return;
+    }
+    tools.innerHTML = '';
+    if (state.tab === 'resources' && state.resView) {
+      const titles = { files: 'Study files', extras: 'Author extras', bibles: 'Bibles', store: 'Pairs well with this study' };
+      left.innerHTML = `<button type="button" class="icon-btn sm" data-action="res-back" aria-label="Back to Resources">${I.back}</button><h2 id="pane-title" class="pdf-title">${titles[state.resView]}</h2>`;
+      return;
+    }
+    left.innerHTML = `<h2 id="pane-title">${tabLabel(state.tab)}</h2>`;
+  }
+
+  // Apply the pane width (no re-render; CSS handles reflow within a range)
+  function applyWidth() {
+    const pane = $('#pane');
+    const r = rangeOf(state.paneW);
+    pane.style.setProperty('--pw', state.paneW + 'px');
+    pane.dataset.width = r;
+    $$('.size-btn').forEach((b) => {
+      const on = b.dataset.range === r;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', String(on));
+      if (b.dataset.range === 'wide') {
+        const off = isSmall();
+        b.setAttribute('aria-disabled', String(off));
+        b.dataset.tip = off ? 'Wide needs a larger window' : 'Wide';
+      }
+    });
+    const d = $('#pane-divider');
+    d.setAttribute('aria-valuemin', PANE_MIN);
+    d.setAttribute('aria-valuemax', maxW());
+    d.setAttribute('aria-valuenow', state.paneW);
+    d.setAttribute('aria-valuetext', `${state.paneW} pixels, ${RANGES[r].label}`);
+    if (!$('#mini').hidden) positionMini();
+    fitPdf('pane'); fitPdf('main');
+  }
+
+  function updateChrome() {
+    const pane = $('#pane');
+    pane.classList.toggle('is-open', state.paneOpen);
+    pane.setAttribute('aria-hidden', String(!state.paneOpen));
+    pane.inert = !state.paneOpen;
+    $('#pane-divider').hidden = !state.paneOpen;
+    applyWidth();
+    renderPaneHead();
+    renderPaneFoot();
+    renderDock();
+    const tog = $('#pane-toggle');
+    tog.innerHTML = state.paneOpen ? I.panelClose : I.panelOpen;
+    tog.dataset.tip = `${state.paneOpen ? 'Hide' : 'Show'} panel ${SHORTCUT}`;
+    tog.setAttribute('aria-label', `${state.paneOpen ? 'Hide' : 'Show'} panel`);
+    tog.setAttribute('aria-expanded', String(state.paneOpen));
+    $$('.strip-tab').forEach((b) => { const on = state.paneOpen && b.dataset.tab === state.tab; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', String(on)); });
+    updateBadge();
+    updateRing();
+  }
+
+  function updateBadge() {
+    const n = IT().notebook.length, b = $('#nb-badge');
+    if (!b) return;
+    b.textContent = n;
+    b.hidden = n === 0;
+    b.setAttribute('aria-label', `${n} notebook entries`);
+  }
+
+  function updateRing() {
+    const pct = studyProgress(), it = IT();
+    $('#ring-arc').setAttribute('stroke-dashoffset', String(87.96 * (1 - pct)));
+    if (isBook()) {
+      const ch = chapterOf(state.page);
+      $('#ring-num').textContent = ch.n;
+      $('#ring-label').innerHTML = `Chapter ${ch.n}<br>of ${it.chapters.length}`;
+      $('#strip-ring').setAttribute('aria-label', `Chapter ${ch.n} of ${it.chapters.length}. ${state.paneOpen && state.tab === 'sessions' ? 'Close' : 'Open'} Contents`);
+    } else {
+      $('#ring-num').textContent = it.current;
+      $('#ring-label').innerHTML = `Session ${it.current}<br>of ${TOTAL()}`;
+      $('#strip-ring').setAttribute('aria-label', `Session ${it.current} of ${TOTAL()}, ${Math.round(pct * 100)}% complete. ${state.paneOpen && state.tab === 'sessions' ? 'Close' : 'Open'} Sessions`);
+    }
+  }
+
+  /* ---------- Divider drag ---------- */
+  function setPaneW(w, animate) {
+    const pane = $('#pane');
+    pane.classList.toggle('no-anim', !animate);
+    state.paneW = clampW(w);
+    applyWidth();
+  }
+  (function bindDivider() {
+    const d = $('#pane-divider');
+    d.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      d.setPointerCapture(e.pointerId);
+      const startX = e.clientX, startW = state.paneW;
+      document.body.classList.add('is-resizing');
+      const move = (ev) => setPaneW(startW + (startX - ev.clientX), false);
+      const up = () => {
+        document.body.classList.remove('is-resizing');
+        d.removeEventListener('pointermove', move);
+        d.removeEventListener('pointerup', up);
+        syncURL();
+      };
+      d.addEventListener('pointermove', move);
+      d.addEventListener('pointerup', up);
+    });
+    d.addEventListener('dblclick', () => { setPaneW(RANGES[rangeOf(state.paneW)].def, true); syncURL(); });
+    d.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 40 : 16;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); setPaneW(state.paneW + step, true); syncURL(); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); setPaneW(state.paneW - step, true); syncURL(); }
+      if (e.key === 'Enter') { setPaneW(RANGES[rangeOf(state.paneW)].def, true); syncURL(); }
+    });
+  })();
+  window.addEventListener('resize', () => {
+    if (isSmall() && state.paneW > 480) {
+      setPaneW(rangeOf(state.paneW) === 'wide' ? RANGES.medium.def : 480, true);
+      syncURL();
+    } else applyWidth();
+    positionMini();
+  });
+
+  /* =====================================================================
+     SESSIONS TAB (and eBook Contents)
+     ===================================================================== */
+  const liveLabel = () => (state.playing ? 'Playing' : 'Paused');
+  function rowSub(s) {
+    const it = IT();
+    if (s.n === it.current && !s.done) {
+      if (isLoaded(s)) return `Now playing · ${minsLeft(s)} min left`;
+      if (s.watched > 0) return `In progress · ${minsLeft(s)} min left`;
+      return `Up next · ${s.min} min`;
+    }
+    if (isLoaded(s)) return `Now playing · ${s.min} min`;
+    return null;
+  }
+  function counts(s) {
+    const reading = s.contents.some((x) => x.kind === 'reading');
+    const vids = 1 + s.contents.filter((x) => x.kind === 'extra').length;
+    const files = s.contents.filter((x) => x.kind === 'file').length;
+    return `<span class="count" aria-label="${vids} videos">${I.vidSm}${vids}</span>${reading ? `<span class="count" aria-label="5 readings">${I.bookSm}5</span>` : ''}${files ? `<span class="count" aria-label="${files} files">${I.layersSm}${files}</span>` : ''}`;
+  }
+  // Live "• Playing / • Paused" control on the child video row — click to pause/resume
+  const liveBtn = () => `<button type="button" class="live live-btn" data-action="toggle-play" aria-label="${state.playing ? 'Pause' : 'Resume'} video"><span data-bind="live">${liveLabel()}</span></button>`;
+  const MORE_AFTER = 3; // Compact + Medium show 3 items after the video, then "+N more"
+
+  function contentRow(s, x, i, isMore) {
+    const map = {
+      reading: { action: 'open-workbook', data: `data-page="${x.page}"`, btn: 'Open', tile: `<span class="ci-tile reading">${I.book}</span>` },
+      extra: { action: 'play-clip', data: `data-n="${s.n}" data-i="${i}"`, btn: 'Watch', tile: `<span class="ci-tile extra">${I.layers}<span class="ci-badge play">${I.playSm}</span></span>` },
+      file: { action: 'open-file', data: `data-n="${s.n}" data-i="${i}"`, btn: 'Open', tile: `<span class="ci-tile extra">${I.layers}<span class="ci-badge dl">${I.dlSm}</span></span>` }
+    }[x.kind];
+    const playingThis = hasVideo() && state.clip && state.clip.n === s.n && state.clip.i === i;
+    const btnCls = x.kind === 'reading' ? 'w-not-compact' : 'w-wide';
+    return `<li class="ci ${isMore ? 'is-more' : ''}">
+      <button type="button" class="ci-main" data-action="${map.action}" ${map.data} aria-label="${map.btn} ${esc(x.title)}">
+        ${map.tile}
+        <span class="ci-text"><b>${x.title}</b><small class="w-normal">${x.sub} · ${x.meta}</small><small class="w-wide">${x.sub}</small></span>
+        <span class="ci-meta w-wide">${x.meta}</span>
+        <span class="ci-chev ${x.kind === 'reading' ? 'w-compact' : 'w-not-wide'}">${I.chevRight}</span>
+      </button>
+      ${playingThis ? liveBtn() : `<button type="button" class="btn-outline sm ci-btn ${btnCls}" data-action="${map.action}" ${map.data} tabindex="-1" aria-hidden="true">${map.btn}</button>`}
+    </li>`;
+  }
+  function videoRow(s) {
+    const isCur = s.n === IT().current, loaded = isLoaded(s);
+    const inProg = s.watched > 0 && s.watched < s.secs && (!s.done || isCur);
+    const bar = inProg ? `<span class="mini-bar"><i ${isCur ? 'data-bind="vid-fill"' : ''} style="width:${(s.watched / s.secs) * 100}%"></i></span>` : '';
+    const sub = inProg ? `<small class="accent w-not-compact" ${isCur ? 'data-bind="vid-sub"' : ''}>${fmt(s.watched)} of ${fmt(s.secs)}</small>` : `<small class="w-not-compact">${s.done ? 'Watched' : 'Not started'}</small>`;
+    return `<li class="ci ci-video ${loaded ? 'is-playing' : ''}">
+      <button type="button" class="ci-main" data-action="${loaded ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${loaded ? (state.playing ? 'Pause' : 'Resume') : 'Watch'} Session ${s.n} video">
+        <span class="ci-tile vid">${I.playSm}</span><span class="ci-text"><b>Session video</b>${sub}${bar}</span><span class="ci-meta w-wide">${s.min} min</span>
+      </button>
+      ${loaded ? liveBtn() : `<button type="button" class="btn-outline sm ci-btn w-not-compact" data-action="play-session" data-n="${s.n}" tabindex="-1" aria-hidden="true">Watch</button>`}
+    </li>`;
+  }
+  function sessionRow(s) {
+    const it = IT(), isCur = s.n === it.current, expandable = s.contents.length > 0;
+    const open = expandable && it.expanded.has(s.n), sub = rowSub(s);
+    const status = s.done ? `<span class="sess-status done" aria-label="Completed">${I.check}</span>`
+      : `<span class="sess-status ${isCur ? 'current' : ''}" aria-label="Session ${s.n}, ${isCur ? 'current' : 'not started'}">${s.n}</span>`;
+    const nItems = 1 + s.contents.length;
+    const prog = sub && s.watched > 0 && s.watched < s.secs ? `<span class="mini-bar row-bar w-not-compact"><i data-bind="row-fill" style="width:${(s.watched / s.secs) * 100}%"></i></span>` : '';
+    const meta = sub
+      ? `<small class="accent"><span class="w-compact" data-bind="row-sub-c">${s.watched > 0 && !s.done ? `${minsLeft(s)} min left` : `${s.min} min`}</span><span class="w-not-compact" data-bind="row-sub">${sub}</span></small>${prog}`
+      : `<small><span class="w-compact">${s.min} min</span><span class="w-normal">${s.min} min${s.done && !expandable ? ' · Watched' : ''}${expandable ? ` · ${nItems} items` : ''}</span><span class="w-wide">${s.min} min${s.done ? ' · Watched' : ''}${counts(s)}</span></small>`;
+    const text = `<span class="sess-text"><b>${s.title}</b><span class="sess-summary w-wide">${s.summary}</span>${s.time ? `<small class="sess-when">${s.time} · ${s.speaker}</small>` : ''}${meta}</span>`;
+    const cls = `sess ${isCur ? 'is-current' : ''} ${open ? 'is-open' : ''}`;
+    const thumb = `<span class="thumb" style="background:${s.thumb}"></span>`;
+    if (!expandable) {
+      return `<li class="${cls}"><button type="button" class="sess-row" data-action="${isLoaded(s) ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${isLoaded(s) ? (state.playing ? 'Pause' : 'Resume') : 'Play'} ${esc(s.title)}">${status}${thumb}${text}<span class="row-play" aria-hidden="true">${isLoaded(s) && state.playing ? I.pause : I.playSm}</span></button></li>`;
+    }
+    const more = s.contents.length - MORE_AFTER;
+    const moreOpen = it.moreOpen && it.moreOpen.has(s.n);
+    const hidden = more > 0 ? s.contents.slice(MORE_AFTER) : [];
+    return `<li class="${cls}">
+      <div class="sess-head">
+        <button type="button" class="sess-row" data-action="toggle-session" data-n="${s.n}" aria-expanded="${open}" aria-controls="sess-${s.n}-items">${status}${thumb}${text}<span class="hover-slot" aria-hidden="true"></span><span class="chev" aria-hidden="true">${I.chevron}</span></button>
+        ${isLoaded(s) ? '' : `<button type="button" class="hover-play" data-action="play-session" data-n="${s.n}" aria-label="Play ${esc(s.title)}">${I.playSm}</button>`}
+      </div>
+      <ul class="ci-list ${moreOpen ? 'show-more' : ''}" id="sess-${s.n}-items" ${open ? '' : 'hidden'}>
+        ${videoRow(s)}${s.contents.map((x, i) => contentRow(s, x, i, i >= MORE_AFTER)).join('')}
+        ${more > 0 && !moreOpen ? `<li class="ci-more w-not-wide"><button type="button" class="link-btn more-link" data-action="ci-more" data-n="${s.n}"><span class="w-compact">+${more} more</span><span class="w-normal">+${more} more · ${hidden.map((x) => x.title).join(', ')}</span></button></li>` : ''}
+      </ul></li>`;
+  }
+  function upNextCard() {
+    const it = IT(), c = cur();
+    const next = c.done || c.watched > 0 || isLoaded(c) ? it.sessions[c.n] : null;
+    if (!next) return '';
+    const reading = readingFor(c);
+    return `<section class="upnext-card">
+      <div class="overline">Up next · Session ${next.n}</div>
+      <div class="un-row"><span class="thumb w-not-compact" style="background:${next.thumb}"></span>
+        <span class="un-text"><b>${next.title}</b><small>${next.time ? `${next.time} · ` : ''}${next.min} min${reading ? ' · starts after Day 5' : ''}</small></span></div>
+      <button type="button" class="btn-outline block" data-action="play-session" data-n="${next.n}">Play Session ${next.n}</button>
+    </section>`;
+  }
+  function renderSessionsTab() {
+    const it = IT(), S = it.sessions, done = doneCount();
+    const list = it.days
+      ? `<ol class="days">${it.days.map((d) => `<li class="day"><h3 class="day-head">${d.label}</h3><ol class="sess-list">${S.slice(d.from - 1, d.to).map(sessionRow).join('')}</ol></li>`).join('')}</ol>`
+      : `<ol class="sess-list">${S.map(sessionRow).join('')}</ol>`;
+    return `<div class="sess-top"><span>${S.length} sessions · ${done} complete${it.days ? ` · ${it.days.length} days` : ''}</span>
+      <div class="bar" aria-hidden="true"><i style="width:${(done / S.length) * 100}%"></i></div><span class="pct">${Math.round((done / S.length) * 100)}%</span></div>${list}${upNextCard()}`;
+  }
+  function renderContentsTab() {
+    const it = ITEMS.ebook, cc = chapterOf(state.page);
+    return `<ol class="sess-list">${it.chapters.map((c) => {
+      const on = c.n === cc.n;
+      return `<li class="sess ${on ? 'is-current' : ''}"><button type="button" class="sess-row" data-action="ebook-page" data-page="${c.page}" ${on ? 'aria-current="true"' : ''}>
+        <span class="sess-status ${on ? 'current' : ''}">${c.n}</span><span class="sess-text"><b>${c.title}</b><small class="${on ? 'accent' : ''}">${on ? `Reading · p. ${state.page}` : `p. ${c.page}`}</small></span></button></li>`;
+    }).join('')}</ol>`;
+  }
+
+  /* =====================================================================
+     NOTEBOOK TAB
+     ===================================================================== */
+  const NB = () => state.nb;
+  const nbTypes = () => (isBook() || IT().notebook.some((e) => e.type === 'bookmark') ? ['highlight', 'note', 'bookmark', 'response', 'markup'].filter((t) => isBook() ? ['highlight', 'note', 'bookmark'].includes(t) : true) : ['highlight', 'note', 'response', 'markup']);
+  const nbCurrentGroup = () => (isBook() ? chapterOf(state.page).n : IT().current);
+  function nbExpanded() {
+    const it = IT();
+    if (!it.nbExpanded) it.nbExpanded = new Set([nbCurrentGroup()]);
+    return it.nbExpanded;
+  }
+  function srcLabel(e) {
+    const s = e.src;
+    if (s.kind === 'video') return `Session ${s.n} · Video ${fmt(s.t)}`;
+    if (s.kind === 'workbook') return s.day ? `Session ${s.n} · Day ${s.day}` : `Workbook p. ${s.page}`;
+    if (s.kind === 'bible') return s.ref;
+    if (s.kind === 'pdf') return `${s.title} · p. ${s.page}`;
+    const ch = chapterOf(s.page).n;
+    return e.type === 'bookmark' ? `Chapter ${ch}, p. ${s.page}` : `Ch. ${ch} · p. ${s.page}`;
+  }
+  function srcShort(e) {
+    const s = e.src;
+    if (s.kind === 'video') return fmt(s.t);
+    if (s.kind === 'bible') return s.ref.split(' ').pop();
+    return `p. ${s.page}`;
+  }
+  const srcIcon = (e) => (e.src.kind === 'video' ? I.vidXs : e.src.kind === 'bible' ? I.bible : e.src.kind === 'pdf' ? I.file : I.bookXs);
+  const groupTitle = (g) => (isBook() ? `Chapter ${g} · ${ITEMS.ebook.chapters[g - 1].title}` : `Session ${g} · ${IT().sessions[g - 1].title}`);
+
+  function nbFiltered() {
+    const nb = NB(), q = nb.q.trim().toLowerCase();
+    return IT().notebook.filter((e) =>
+      (nb.filter === 'all' || e.type === nb.filter) &&
+      (nb.filter !== 'highlight' || !nb.color || e.color === nb.color) &&
+      (!q || [e.text, e.note, e.question, srcLabel(e)].join(' ').toLowerCase().includes(q)));
+  }
+  function nbMenu(e) {
+    if (NB().menuId !== e.id) return '';
+    return `<div class="nb-menu" role="menu" data-action="noop">
+      ${e.src.kind === 'video' ? `<button type="button" role="menuitem" data-action="nb-src" data-id="${e.id}">${I.playOutline}Play from ${fmt(e.src.t)}</button>` : ''}
+      <button type="button" role="menuitem" data-action="nb-edit" data-id="${e.id}">${I.edit}Edit</button>
+      <button type="button" role="menuitem" data-action="nb-copy" data-id="${e.id}">${I.copy}Copy</button>
+      <hr><button type="button" role="menuitem" class="danger" data-action="nb-delete" data-id="${e.id}">${I.trash}Delete ${TYPE_META[e.type].label.toLowerCase()}</button>
+    </div>`;
+  }
+  function nbBody(e) {
+    if (NB().editing === e.id) {
+      const val = e.type === 'highlight' ? e.note || '' : e.text;
+      return `${e.type === 'highlight' ? `<p class="nb-quote" style="--hl:${COLORS[e.color].bg}">“${esc(e.text)}”</p>` : ''}
+        ${e.type === 'response' ? `<small class="nb-q">${esc(e.question)}</small>` : ''}
+        <textarea class="nb-edit" id="nb-edit" rows="3" aria-label="Edit ${TYPE_META[e.type].label.toLowerCase()}" placeholder="${e.type === 'highlight' ? 'Add a note to this highlight' : 'Write a note'}">${esc(val)}</textarea>
+        <div class="nb-edit-actions"><button type="button" class="link-btn" data-action="nb-cancel" data-id="${e.id}">Cancel</button><button type="button" class="btn-save" data-action="nb-save" data-id="${e.id}">Save</button></div>`;
+    }
+    if (e.type === 'highlight') return `<p class="nb-quote" style="--hl:${COLORS[e.color].bg}">“${esc(e.text)}”</p>${e.note ? `<p class="nb-attached">${I.pen}${esc(e.note)}</p>` : ''}`;
+    if (e.type === 'response') return `<small class="nb-q">${esc(e.question)}</small><p class="nb-text">${esc(e.text)}</p>`;
+    if (e.type === 'markup') return `<div class="nb-markup">${markupThumb()}<p class="nb-text">${esc(e.text)}</p></div>`;
+    return `<p class="nb-text">${esc(e.text)}</p>`;
+  }
+  function nbCard(e) {
+    const m = TYPE_META[e.type];
+    return `<article class="nb-card ${NB().menuId === e.id ? 'menu-open' : ''} ${NB().editing === e.id ? 'is-editing' : ''}" data-entry="${e.id}">
+      <header><span class="nb-type">${I[m.icon]}${m.label}</span>
+        <button type="button" class="nb-more" data-action="nb-menu" data-id="${e.id}" aria-label="More actions for this ${m.label.toLowerCase()}" aria-haspopup="menu" aria-expanded="${NB().menuId === e.id}">${I.more}</button>
+        ${nbMenu(e)}</header>
+      ${nbBody(e)}
+      <button type="button" class="nb-src" data-action="nb-src" data-id="${e.id}" aria-label="${e.src.kind === 'video' ? 'Play from' : 'Open'} ${esc(srcLabel(e))}">${srcIcon(e)}<span>${esc(srcLabel(e))}</span>${I.arrowUR}</button>
+    </article>`;
+  }
+  function nbRow(e) {
+    const m = TYPE_META[e.type];
+    const text = e.type === 'highlight' ? `“${e.text}”` : e.type === 'response' ? e.question : e.text;
+    return `<button type="button" class="nb-row ${e.type === 'highlight' ? 'is-hl' : ''}" style="${e.color ? `--bar:${COLORS[e.color].solid}` : ''}" data-action="nb-src" data-id="${e.id}" aria-label="${m.label}: ${esc(text)}. Open ${esc(srcLabel(e))}">
+      <span class="nb-row-ico">${I[m.icon]}</span><span class="nb-row-ref">${esc(srcShort(e))}</span><span class="nb-row-text ${e.type === 'highlight' ? 'serif' : ''}">${esc(text)}</span>${I.chevRight}</button>`;
+  }
+  const nbItems = (list) => (NB().density === 'compact' ? `<div class="nb-rows">${list.map(nbRow).join('')}</div>` : `<div class="nb-cards">${list.map(nbCard).join('')}</div>`);
+
+  function renderNbList() {
+    const host = $('#nb-list');
+    if (!host) return;
+    const nb = NB(), list = nbFiltered();
+    if (!list.length) { host.innerHTML = `<p class="nb-none">No entries match.</p>`; return; }
+    let html = '';
+    if (nb.order === 'session') {
+      const groups = [...new Set(list.map((e) => e.group))].sort((a, b) => b - a);
+      const exp = nbExpanded();
+      html = groups.map((g) => {
+        const items = list.filter((e) => e.group === g), open = exp.has(g) || !!nb.q;
+        return `<section class="nb-group ${open ? 'is-open' : ''}">
+          <button type="button" class="nb-ghead" data-action="nb-group" data-g="${g}" aria-expanded="${open}"><span class="chev">${I.chevron}</span><span class="nb-gtitle">${esc(groupTitle(g))}</span><span class="nb-count">${items.length}</span></button>
+          ${open ? nbItems(items) : ''}</section>`;
+      }).join('');
+    } else if (nb.order === 'source') {
+      const kinds = isBook() ? [['ebook', 'eBook']] : [['video', 'Video'], ['workbook', 'Workbook'], ['pdf', 'PDFs'], ['bible', 'Bible']];
+      html = kinds.map(([k, label]) => {
+        const items = list.filter((e) => e.src.kind === k);
+        if (!items.length) return '';
+        const open = !nb.srcCollapsed.has(k) || !!nb.q;
+        return `<section class="nb-group ${open ? 'is-open' : ''}">
+          <button type="button" class="nb-ghead" data-action="nb-srcgroup" data-k="${k}" aria-expanded="${open}"><span class="chev">${I.chevron}</span><span class="nb-gtitle">${label}</span><span class="nb-count">${items.length}</span></button>
+          ${open ? nbItems(items) : ''}</section>`;
+      }).join('');
+    } else {
+      const sorted = list.slice().sort((a, b) => b.ts - a.ts);
+      html = [['today', 'Today'], ['week', 'This week'], ['earlier', 'Earlier']].map(([k, label]) => {
+        const items = sorted.filter((e) => e.added === k);
+        return items.length ? `<section class="nb-group is-open"><h3 class="nb-overhead">${label}</h3>${nbItems(items)}</section>` : '';
+      }).join('');
+    }
+    host.innerHTML = html;
+    const ed = $('#nb-edit');
+    if (ed) { ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length); }
+  }
+  function renderViewMenu() {
+    const nb = NB();
+    if (!nb.viewMenu) return '';
+    const opt = (key, val, label) => `<button type="button" role="menuitemradio" aria-checked="${nb[key] === val}" data-action="nb-view" data-key="${key}" data-val="${val}"><span>${label}</span>${nb[key] === val ? I.checkSm : ''}</button>`;
+    return `<div class="nb-menu nb-viewmenu" role="menu" data-action="noop">
+      <div class="menu-label">Order</div>${opt('order', 'session', isBook() ? 'By chapter' : 'By session')}${opt('order', 'source', 'By source')}${opt('order', 'recent', 'Recently added')}
+      <hr><div class="menu-label">Density</div>${opt('density', 'cards', 'Cards')}${opt('density', 'compact', 'Compact')}</div>`;
+  }
+  function renderNotebookTab() {
+    const nb = NB(), all = IT().notebook;
+    if (!all.length) return `<div class="empty"><div class="empty-ico">${I.notebook}</div><b>Nothing here yet</b><p>Notes, highlights and responses you make show up here, next to where you made them.</p></div>`;
+    const count = (t) => all.filter((e) => e.type === t).length;
+    const nonDefault = nb.order !== 'session' || nb.density !== 'cards';
+    const chips = [['all', 'All', all.length], ...nbTypes().map((t) => [t, TYPE_META[t].plural, count(t)])].map(([k, label, n]) =>
+      `<button type="button" class="chip ${nb.filter === k ? 'is-on' : ''}" data-action="nb-filter" data-f="${k}" aria-pressed="${nb.filter === k}">${label}<span>${n}</span></button>`).join('');
+    const hl = all.filter((e) => e.type === 'highlight');
+    const colorRow = nb.filter === 'highlight' ? `
+      <div class="swatches" role="radiogroup" aria-label="Highlight color">
+        <span class="menu-label">Highlight color</span>
+        ${Object.entries(COLORS).map(([c, v]) => {
+          const n = hl.filter((e) => e.color === c).length;
+          return n ? `<button type="button" role="radio" class="swatch ${nb.color === c ? 'is-on' : ''} ${nb.color && nb.color !== c ? 'is-dim' : ''}" aria-checked="${nb.color === c}" aria-label="${c} highlights" data-action="nb-color" data-c="${c}"><i style="background:${v.solid}"></i>${n}</button>` : '';
+        }).join('')}
+        ${nb.color ? `<button type="button" class="link-btn clear" data-action="nb-color" data-c="">Clear</button>` : ''}
+      </div>` : '';
+    return `
+      <div class="nb-controls">
+        <div class="nb-searchrow">
+          <label class="nb-search">${I.search}<input type="search" id="nb-q" placeholder="Search" aria-label="Search notebook" value="${esc(nb.q)}"></label>
+          <span class="nb-viewwrap">
+            <button type="button" class="icon-btn view-btn ${nonDefault ? 'has-dot' : ''}" data-action="nb-viewmenu" aria-label="View options" aria-haspopup="menu" aria-expanded="${nb.viewMenu}" data-tip="View" data-tip-pos="bottom-end">${I.sliders}</button>
+            ${renderViewMenu()}
+          </span>
+        </div>
+        <div class="chips-row">${chips}</div>
+        ${colorRow}
+      </div>
+      <div id="nb-list"></div>`;
+  }
+  function newNoteContext() {
+    if (state.view === 'pdf' && state.mainPdf) {
+      const d = state.mainPdf, p = d.page || 1;
+      return { src: { kind: 'pdf', title: d.title, page: p, pages: d.pages, sub: d.sub, id: d.id }, group: IT().current || 1, chip: `${d.title} · p. ${p}` };
+    }
+    if (isBook()) return { src: { kind: 'ebook', page: state.page }, group: chapterOf(state.page).n, chip: `p. ${state.page}` };
+    if (state.view === 'workbook' && IT().id === 'study') {
+      const p = state.wbPage || continuePage().page, n = wbSessionOf(p);
+      return { src: { kind: 'workbook', n, page: p }, group: n, chip: `Workbook · p. ${p}` };
+    }
+    const c = cur(), t = Math.floor(c.watched);
+    return { src: { kind: 'video', n: c.n, t }, group: c.n, chip: `Video ${fmt(t)}` };
+  }
+  function renderPaneFoot() {
+    const foot = $('#pane-foot');
+    const show = state.tab === 'notebook' && !state.pdf;
+    foot.hidden = !show;
+    if (!show) return;
+    const ctx = newNoteContext();
+    foot.innerHTML = `<button type="button" class="new-note" data-action="nb-new">${I.pen}<span>+ New note</span></button>
+      <span class="ctx-chip" data-bind="foot-chip" title="New notes are tied to this spot">${ctx.src.kind === 'video' ? I.vidXs : I.bookXs}<span>${ctx.chip}</span></span>`;
+  }
+
+  /* =====================================================================
+     RESOURCES TAB
+     ===================================================================== */
+  function rrow(x, opts = {}) {
+    const tile = x.kind === 'video' ? `<span class="r-tile vid">${I.camera}</span>` : x.kind === 'image' ? `<span class="r-tile doc">${I.image}</span>` : `<span class="r-tile doc">${I.file}</span>`;
+    const data = Object.entries(opts.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ');
+    const main = x.kind === 'video' ? 'res-play' : x.kind === 'pdf' ? 'res-open' : 'res-save';
+    const act = x.kind === 'video'
+      ? `<button type="button" class="r-act" data-action="res-play" ${data} aria-label="Play ${esc(x.title)}" data-tip="Play" data-tip-pos="left">${I.playSm}</button>`
+      : `<button type="button" class="r-act" data-action="res-save" ${data} aria-label="Save ${esc(x.title)} to computer" data-tip="Save to computer" data-tip-pos="left">${I.save}</button>`;
+    return `<li class="rrow"><button type="button" class="r-main" data-action="${main}" ${data}>${tile}<span class="r-text"><b>${esc(x.title)}</b><small>${esc(x.meta)}</small></span></button>${act}</li>`;
+  }
+  function sessionCard() {
+    const it = IT(), c = cur(), R = it.resources;
+    if (it.id === 'event') {
+      const rows = c.contents.map((x, i) => rrow(x.kind === 'extra' ? { kind: 'video', title: x.title, meta: `Video · ${x.meta}` } : { kind: 'pdf', title: x.title, meta: x.sub }, { data: { src: 'session', n: c.n, i } })).join('');
+      return `<section class="res-card"><div class="overline accent-text">This session</div><h3>Session ${c.n} · ${c.title}</h3>
+        ${rows ? `<ul class="r-list res-card-list">${rows}</ul>` : '<p class="res-empty">No extras for this session.</p>'}</section>`;
+    }
+    const fresh = isNew(), cp = continuePage();
+    let rows;
+    if (fresh) {
+      rows = rrow({ kind: 'video', title: 'Introduction video', meta: `Video · ${it.sessions[0].min} min` }, { data: { src: 'intro' } }) + rrow(R.files[1], { data: { src: 'file', i: 1 } });
+    } else {
+      // Same items as the session's dropdown in the Sessions tab (minus the video and the workbook, shown above)
+      rows = c.contents.map((x, i) => (x.kind === 'reading' ? '' : rrow(x.kind === 'extra' ? { kind: 'video', title: x.title, meta: `Video · ${x.meta}` } : { kind: 'pdf', title: x.title, meta: x.sub }, { data: { src: 'session', n: c.n, i } }))).join('');
+    }
+    return `<section class="res-card">
+      <div class="overline accent-text">${fresh ? 'Start here' : 'This session'}</div>
+      <h3>Session ${c.n} · ${c.title}</h3>
+      <div class="res-wb"><span class="book-thumb lg" style="background:${it.cover}"></span>
+        <span class="res-wb-text"><b>${it.book.title}</b><small>Day ${cp.day} of 5 · p. ${cp.page}</small><span class="mini-bar wide"><i style="width:${(cp.day / 5) * 100}%"></i></span></span></div>
+      <button type="button" class="btn-continue" data-action="open-workbook" data-page="${cp.page}">${fresh ? 'Start reading' : `Continue p. ${cp.page}`}</button>
+      ${rows ? `<ul class="r-list res-card-list">${rows}</ul>` : ''}
+    </section>`;
+  }
+  const navRow = (view, title, count, sub) => `<button type="button" class="res-nav" data-action="res-view" data-v="${view}"><span class="r-text"><b>${title} <span class="nb-count">${count}</span></b><small>${sub}</small></span>${I.chevRight}</button>`;
+  function renderResourcesTab() {
+    const it = IT();
+    if (isBook()) return `<div class="empty"><div class="empty-ico">${I.resources}</div><b>No extra resources</b><p>This eBook has no additional study resources.</p></div>`;
+    const R = it.resources;
+    if (it.id === 'event') return `${sessionCard()}<section class="res-sec"><h3 class="res-h">Event files</h3><ul class="r-list">${R.files.map((f, i) => rrow(f, { data: { src: 'file', i } })).join('')}</ul></section>`;
+    const v = state.resView;
+    if (v === 'files') return `<ul class="r-list">${R.files.map((f, i) => rrow(f, { data: { src: 'file', i } })).join('')}</ul>`;
+    if (v === 'extras') {
+      const total = R.extras.reduce((a, g) => a + g.items.length, 0);
+      const openG = state.resGroup == null ? it.current : state.resGroup;
+      return `<p class="res-intro">${total} extras from ${R.author}.</p>
+        <div class="acc">${R.extras.map((g) => {
+          const open = g.n === openG;
+          return `<section class="acc-item ${open ? 'is-open' : ''}">
+            <button type="button" class="acc-head" data-action="res-group" data-g="${g.n}" aria-expanded="${open}"><b>${g.label}</b><span class="acc-count">${g.items.length} extra${g.items.length > 1 ? 's' : ''}</span>${g.n === it.current ? '<span class="here">You’re here</span>' : ''}<span class="chev">${I.chevron}</span></button>
+            ${open ? `<ul class="r-list">${g.items.map((x, i) => rrow(x, { data: { src: 'extra', g: g.n, i } })).join('')}</ul>` : ''}</section>`;
+        }).join('')}</div><p class="res-foot">${R.extrasNote}</p>`;
+    }
+    if (v === 'bibles') {
+      return `<p class="res-intro">${R.bibles.length} translations included with this study.</p>
+        <ul class="r-list">${R.bibles.map((b) => `<li class="rrow"><button type="button" class="r-main" data-action="res-bible" data-abbr="${b.abbr}"><span class="r-tile abbr">${b.abbr}</span><span class="r-text"><b>${b.name}</b><small>${b.follows ? '<span class="here">Follows this study</span> CSB Study Bible notes are linked to each session' : 'Read in this translation'}</small></span>${I.chevRight}</button></li>`).join('')}</ul>`;
+    }
+    if (v === 'store') {
+      return `<p class="res-intro">From the Lifeway store. Opens in your browser.</p>
+        <ul class="store">${R.store.map((p) => `<li><button type="button" class="store-row" data-action="res-store" aria-label="${esc(p.title)}, ${p.price}. Opens the Lifeway store"><span class="store-cover" style="background:${p.cover}"></span><span class="r-text"><b>${p.title}</b><small>${p.price}</small></span>${I.external}</button></li>`).join('')}</ul>`;
+    }
+    const total = R.extras.reduce((a, g) => a + g.items.length, 0);
+    return `${sessionCard()}
+      <section class="res-sec"><div class="res-h-row"><h3 class="res-h">Study files</h3><button type="button" class="link-btn" data-action="res-view" data-v="files">View all ${R.files.length} ›</button></div>
+        <ul class="r-list">${R.files.slice(0, 4).map((f, i) => rrow(f, { data: { src: 'file', i } })).join('')}</ul></section>
+      <div class="res-navs">
+        ${navRow('extras', 'Author extras', total, `Videos and files from ${R.author}, by session`)}
+        ${navRow('bibles', 'Bibles', R.bibles.length, 'CSB Study Bible follows this study')}
+        ${navRow('store', 'Pairs well with this study', R.store.length, 'From the Lifeway store')}
+      </div>`;
+  }
+  function resolveRes(el) {
+    const it = IT(), R = it.resources, d = el.dataset;
+    if (d.src === 'file') return { ...R.files[+d.i], id: Object.keys(PDF_IDS).find((k) => PDF_IDS[k] === +d.i) };
+    if (d.src === 'extra') return R.extras.find((g) => g.n === +d.g).items[+d.i];
+    if (d.src === 'intro') return { kind: 'video', intro: true, title: 'Introduction video' };
+    if (d.src === 'vguide') return { kind: 'pdf', title: `Viewer guide · session ${d.n}`, meta: 'PDF · 210 KB', pages: 6 };
+    if (d.src === 'session') {
+      const x = it.sessions[+d.n - 1].contents[+d.i];
+      return x.kind === 'extra' ? { kind: 'video', title: x.title, secs: x.secs, meta: x.meta, session: +d.n, i: +d.i } : { kind: 'pdf', title: x.title, pages: x.pages, meta: x.sub };
+    }
+    return null;
+  }
+
+  /* =====================================================================
+     PDF VIEWER (scrollable placeholder pages)
+     ===================================================================== */
+  function playingBanner() {
+    if (!(state.view === 'player' && state.playing && !state.docked)) return '';
+    const label = state.clip ? state.clip.title : `Session ${MCUR().n} video`;
+    return `<div class="still-playing" role="status">${I.vidXs}<span>${esc(label)} is still playing in the main view · <span data-bind="banner-time">${fmt(playerMedia().obj.watched)}</span></span></div>`;
+  }
+  const PAGE_W = 560; // PDF pages keep a fixed 8.5×11 aspect ratio and scale to fit
+  function updateBanner() {
+    const body = $('#pane-body');
+    if (!state.pdf) return;
+    const cur0 = $('.still-playing', body), html = playingBanner();
+    if (cur0) { if (html) cur0.outerHTML = html; else cur0.remove(); }
+    else if (html) body.insertAdjacentHTML('afterbegin', html);
+  }
+  function renderPdf(p = state.pdf, scope = 'pane') {
+    const pages = Array.from({ length: p.pages }, (_, i) => `
+      <div class="pdf-page" data-page="${i + 1}">${isPageBookmarked('pdf', i + 1, p.title) ? RIBBON : ''}
+        ${i === 0 ? `<div class="overline accent-text">${esc(p.title)}</div><h3>${esc(p.title)}</h3><p class="pdf-src">${esc(p.sub)}</p>
+          <p>Placeholder content for this file. The real document will be added for testing.</p>`
+        : `<div class="overline">${esc(p.title)} · Page ${i + 1}</div><p>Placeholder page ${i + 1}.</p>`}
+        ${'<hr>'.repeat(i === 0 ? 8 : 10)}<span class="pdf-pnum">${i + 1}</span>
+      </div>`).join('');
+    const bar = scope === 'pane' ? `${playingBanner()}<div class="pdf-bar" data-scope="pane">
+        <span class="pdf-bar-left"><span class="tb-anchor">
+          <button type="button" class="tb-btn sm" data-action="pane-pages" aria-haspopup="menu" aria-expanded="false">${I.sessions}<span>Pages</span></button>
+          <div class="tb-menu pane-pages-menu" role="menu" data-action="noop" hidden>${Array.from({ length: p.pages }, (_, i) => `<button type="button" role="menuitem" class="${(p.page || 1) === i + 1 ? 'is-on' : ''}" data-action="tb-goto-page" data-scope="pane" data-page="${i + 1}"><span class="tb-thumb"></span>Page ${i + 1}</button>`).join('')}</div>
+        </span><span class="pdf-zoom">
+        <button type="button" class="icon-btn xs" data-action="pdf-zoom" data-scope="pane" data-d="-10" aria-label="Zoom out">${I.minus}</button><span data-bind="pdf-zoom">${p.zoom}%</span>
+        <button type="button" class="icon-btn xs" data-action="pdf-zoom" data-scope="pane" data-d="10" aria-label="Zoom in">${I.plus}</button></span></span>
+        <span class="pdf-bar-right"><span class="pdf-page-count">Page <span data-bind="pdf-page">${p.page || 1}</span> of ${p.pages}</span>${bookmarkBtn('pane')}
+          <button type="button" class="icon-btn sm" data-action="print" aria-label="Print" data-tip="Print" data-tip-pos="bottom">${I.print}</button>
+          <button type="button" class="icon-btn sm" data-action="download" aria-label="Save to computer" data-tip="Save to computer" data-tip-pos="bottom-end">${I.save}</button></span></div>` : '';
+    return `${bar}<div class="pdf-scroll" id="pdf-scroll-${scope}"><div class="pdf-pages">${pages}</div></div>`;
+  }
+  const pdfDoc = (scope) => (scope === 'main' ? state.mainPdf : state.pdf);
+  function fitPdf(scope) {
+    const sc = $(`#pdf-scroll-${scope}`), doc = pdfDoc(scope);
+    if (!sc || !doc) return;
+    const fit = Math.min(1, (sc.clientWidth - 32) / PAGE_W);
+    doc._z = Math.max(0.2, fit * doc.zoom / 100);
+    $('.pdf-pages', sc).style.zoom = doc._z;
+  }
+  function scrollPdfTo(scope, page) {
+    const sc = $(`#pdf-scroll-${scope}`), doc = pdfDoc(scope);
+    if (!sc || !doc) return;
+    const pg = $(`.pdf-page[data-page="${page}"]`, sc);
+    if (pg) sc.scrollTop = pg.offsetTop * (doc._z || 1) - 12;
+  }
+  function bindPdfScroll(scope = 'pane') {
+    const sc = $(`#pdf-scroll-${scope}`);
+    if (!sc) return;
+    fitPdf(scope);
+    const doc = pdfDoc(scope);
+    if (doc && doc.page > 1) requestAnimationFrame(() => scrollPdfTo(scope, doc.page));
+    sc.addEventListener('scroll', () => {
+      const d = pdfDoc(scope);
+      if (!d) return;
+      const top = sc.scrollTop + 40, z = d._z || 1;
+      let n = 1;
+      $$('.pdf-page', sc).forEach((pg) => { if (pg.offsetTop * z <= top) n = +pg.dataset.page; });
+      if (n === d.page) return;
+      d.page = n;
+      if (scope === 'pane') { const el = $('[data-bind="pdf-page"]', sc.parentElement); if (el) el.textContent = n; }
+      else { const el = $('[data-bind="main-pdf-page"]'); if (el) el.textContent = n; renderToolbar(); renderPaneFoot(); }
+      refreshBookmarks();
+    }, { passive: true });
+  }
+
+  /* ---------- Document toolbar (under the breadcrumb bar) for books and PDFs ---------- */
+  const FONT_STEPS = [0.9, 1, 1.12, 1.25];
+  function resumeInfo() {
+    if (isBook() || !SESS().length) return null;
+    if (state.docked) return { label: `${state.clip ? state.clip.title : `Session ${MCUR().n}`} · ${minsLeft(state.clip || MCUR())} min left` };
+    const c = cur();
+    if (c.done && !SESS()[c.n]) return null;
+    const s = c.done ? SESS()[c.n] : c;
+    return { label: `Session ${s.n} · ${s.watched > 0 ? `${minsLeft(s)} min left` : `${s.min} min`}`, n: s.n };
+  }
+  function bookmarkTarget(scope = 'main') {
+    if (scope === 'pane') {
+      const d = state.pdf;
+      if (!d) return null;
+      const p = d.page || 1;
+      return { list: IT().notebook, match: (e) => e.src.kind === 'pdf' && e.src.title === d.title && e.src.page === p, make: () => ({ group: IT().current || 1, text: `${d.title} · p. ${p}`, src: { kind: 'pdf', title: d.title, page: p, pages: d.pages, sub: d.sub, id: d.id } }), label: `p. ${p}` };
+    }
+    if (state.view === 'workbook') { const p = state.wbPage || continuePage().page; return { list: ITEMS.study.notebook, match: (e) => e.src.kind === 'workbook' && e.src.page === p, make: () => ({ group: wbSessionOf(p), text: `Workbook p. ${p}`, src: { kind: 'workbook', n: wbSessionOf(p), page: p } }), label: `p. ${p}` }; }
+    if (state.view === 'reader') { const p = state.page; return { list: ITEMS.ebook.notebook, match: (e) => e.src.kind === 'ebook' && e.src.page === p, make: () => ({ group: chapterOf(p).n, text: `Page ${p}`, src: { kind: 'ebook', page: p } }), label: `p. ${p}` }; }
+    if (state.view === 'pdf' && state.mainPdf) {
+      const d = state.mainPdf, p = d.page || 1;
+      return { list: IT().notebook, match: (e) => e.src.kind === 'pdf' && e.src.title === d.title && e.src.page === p, make: () => ({ group: IT().current || 1, text: `${d.title} · p. ${p}`, src: { kind: 'pdf', title: d.title, page: p, pages: d.pages, sub: d.sub, id: d.id } }), label: `p. ${p}` };
+    }
+    return null;
+  }
+  function bookmarkBtn(scope) {
+    const t = bookmarkTarget(scope);
+    if (!t) return '';
+    const bm = t.list.find((e) => e.type === 'bookmark' && t.match(e));
+    const label = bm ? 'Remove bookmark' : 'Bookmark this page';
+    return `<button type="button" class="icon-btn sm bm-btn ${bm ? 'is-on' : ''}" data-action="toggle-bookmark" data-scope="${scope}" data-bm="${scope}" aria-pressed="${!!bm}" aria-label="${label}" data-tip="${label}" data-tip-pos="bottom-end">${bm ? I.bookmarkFill : I.bookmarkLg}</button>`;
+  }
+  // Visible ribbon on bookmarked pages (workbook, eBook and PDF pages)
+  function isPageBookmarked(kind, page, title) {
+    const list = kind === 'ebook' ? ITEMS.ebook.notebook : kind === 'workbook' ? ITEMS.study.notebook : IT().notebook;
+    return list.some((e) => e.type === 'bookmark' && e.src.kind === kind && e.src.page === page && (kind !== 'pdf' || e.src.title === title));
+  }
+  const RIBBON = '<span class="page-ribbon" aria-label="Bookmarked page"></span>';
+  function refreshRibbons() {
+    const card = $('#main .page-card');
+    if (card) {
+      const on = state.view === 'workbook' ? isPageBookmarked('workbook', state.wbPage || continuePage().page) : state.view === 'reader' ? isPageBookmarked('ebook', state.page) : false;
+      const r = $('.page-ribbon', card);
+      if (on && !r) card.insertAdjacentHTML('afterbegin', RIBBON); else if (!on && r) r.remove();
+    }
+    [['main', state.mainPdf], ['pane', state.pdf]].forEach(([scope, doc]) => {
+      const sc = $(`#pdf-scroll-${scope}`);
+      if (!sc || !doc) return;
+      $$('.pdf-page', sc).forEach((pg) => {
+        const on = isPageBookmarked('pdf', +pg.dataset.page, doc.title), r = $('.page-ribbon', pg);
+        if (on && !r) pg.insertAdjacentHTML('afterbegin', RIBBON); else if (!on && r) r.remove();
+      });
+    });
+  }
+  function refreshBookmarks() {
+    $$('[data-bm]').forEach((b) => { b.outerHTML = bookmarkBtn(b.dataset.bm); });
+  }
+  function resumeChip() {
+    const r = resumeInfo();
+    return r ? `<button type="button" class="btn-chip" data-action="tb-resume">${I.playSm}<span>${esc(r.label)}</span></button>` : '';
+  }
+  function renderDocToolbar(kind) {
+    const isPdf = kind === 'pdf';
+    const menuOpen = state.tbMenu;
+    let title = '';
+    if (isPdf) title = state.mainPdf.title;
+    else if (kind === 'workbook') { const p = state.wbPage || continuePage().page; title = `Session ${wbSessionOf(p)} · Day ${wbDayOf(p)}`; }
+    else title = `Chapter ${chapterOf(state.page).n} · ${chapterOf(state.page).title}`;
+    let menu = '';
+    if (menuOpen === 'pages' && isPdf) {
+      menu = `<div class="tb-menu" role="menu" data-action="noop">${Array.from({ length: state.mainPdf.pages }, (_, i) => `<button type="button" role="menuitem" class="${(state.mainPdf.page || 1) === i + 1 ? 'is-on' : ''}" data-action="tb-goto-page" data-page="${i + 1}"><span class="tb-thumb"></span>Page ${i + 1}</button>`).join('')}</div>`;
+    } else if (menuOpen === 'contents') {
+      const rows = kind === 'workbook'
+        ? ITEMS.study.sessions.map((s, i) => { const p = ITEMS.study.workbook.starts[i]; return `<button type="button" role="menuitem" class="${wbSessionOf(state.wbPage || 59) === s.n ? 'is-on' : ''}" data-action="wb-page" data-page="${p}"><span>Session ${s.n} · ${s.title}</span><small>p. ${p}</small></button>`; })
+        : ITEMS.ebook.chapters.map((c) => `<button type="button" role="menuitem" class="${chapterOf(state.page).n === c.n ? 'is-on' : ''}" data-action="ebook-page" data-page="${c.page}"><span>${c.n} · ${c.title}</span><small>p. ${c.page}</small></button>`);
+      menu = `<div class="tb-menu tb-menu-wide" role="menu" data-action="noop">${rows.join('')}</div>`;
+    }
+    return `<div class="doc-toolbar" id="doc-toolbar" data-kind="${kind}">
+      <span class="tb-group tb-anchor">
+        <button type="button" class="tb-btn" data-action="tb-menu" data-menu="${isPdf ? 'pages' : 'contents'}" aria-haspopup="menu" aria-expanded="${!!menuOpen}">${I.sessions}<span>${isPdf ? 'Pages' : 'Contents'}</span></button>
+        ${menu}
+      </span>
+      ${isPdf ? `<span class="pdf-zoom"><button type="button" class="icon-btn xs" data-action="pdf-zoom" data-scope="main" data-d="-10" aria-label="Zoom out">${I.minus}</button><span data-bind="pdf-zoom">${state.mainPdf.zoom}%</span><button type="button" class="icon-btn xs" data-action="pdf-zoom" data-scope="main" data-d="10" aria-label="Zoom in">${I.plus}</button></span>` : ''}
+      ${isPdf ? '' : `<span class="pdf-zoom" role="group" aria-label="Text size"><button type="button" class="icon-btn xs" data-action="font-size" data-d="-1" aria-label="Smaller text" ${state.fontStep <= 0 ? 'disabled' : ''}><small>A</small></button><button type="button" class="icon-btn xs" data-action="font-size" data-d="1" aria-label="Larger text" ${state.fontStep >= FONT_STEPS.length - 1 ? 'disabled' : ''}>A</button></span>`}
+      <span class="tb-title">${esc(title)}</span>
+      ${isPdf ? `<span class="tb-right"><span class="head-meta">Page <span data-bind="main-pdf-page">${state.mainPdf.page || 1}</span> of ${state.mainPdf.pages}</span>${bookmarkBtn('main')}
+        <button type="button" class="icon-btn sm" data-action="print" aria-label="Print" data-tip="Print" data-tip-pos="bottom">${I.print}</button>
+        <button type="button" class="icon-btn sm" data-action="download" aria-label="Save to computer" data-tip="Save to computer" data-tip-pos="bottom-end">${I.save}</button></span>` : `<span class="tb-right"><span class="head-meta">Page ${kind === 'workbook' ? (state.wbPage || continuePage().page) : state.page} of ${kind === 'workbook' ? ITEMS.study.workbook.pages : ITEMS.ebook.pages}</span>${bookmarkBtn('main')}</span>`}
+    </div>`;
+  }
+  function renderToolbar() {
+    const tb = $('#doc-toolbar');
+    if (tb) tb.outerHTML = renderDocToolbar(tb.dataset.kind);
+  }
+
+  /* PDF moved to the main view ("Open in main view") */
+  function renderMainPdf() {
+    const it = IT(), p = state.mainPdf, back = state.mainPdfBack || { view: 'detail' };
+    const backLabel = back.view === 'workbook' ? `Back to Workbook · p. ${back.wbPage}` : back.view === 'player' ? 'Back to video' : `Back to ${it.title}`;
+    return `
+      <div class="player-view pdf-main">
+        <header class="player-head">
+          <button type="button" class="icon-btn sm" data-action="main-pdf-back" aria-label="${backLabel}" data-tip="${backLabel}" data-tip-pos="bottom-start">${I.back}</button>
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <button type="button" class="crumb-link" data-action="back-detail">${it.title}</button>
+            <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${esc(p.title)}</span>
+          </nav>
+          <span class="spacer"></span>
+          ${resumeChip()}
+          <button type="button" class="btn-chip" data-action="pdf-to-pane">${I.sizeNormal}<span>Move to side panel</span></button>
+        </header>
+        ${renderDocToolbar('pdf')}
+        ${renderPdf(p, 'main')}
+      </div>`;
+  }
+  function restoreFromMainPdf(back) {
+    state.mainPdf = null;
+    state.mainPdfBack = null;
+    state.tbMenu = null;
+    if (back && back.view === 'workbook') { state.wbPage = back.wbPage; return goView('workbook'); }
+    if (back && back.view === 'player') return expandDocked();
+    if (back && back.view === 'reader') return goView('reader');
+    return goView('detail');
+  }
+
+  function renderPaneBody() {
+    const body = $('#pane-body');
+    const keep = body.scrollTop;
+    body.classList.toggle('is-pdf', !!state.pdf);
+    let html;
+    if (state.pdf) html = renderPdf();
+    else if (state.tab === 'sessions') html = isBook() ? renderContentsTab() : renderSessionsTab();
+    else if (state.tab === 'notebook') html = renderNotebookTab();
+    else html = renderResourcesTab();
+    body.innerHTML = html;
+    if (state.tab === 'notebook' && !state.pdf) renderNbList();
+    if (state.pdf) bindPdfScroll('pane');
+    body.scrollTop = state.pdf ? 0 : keep;
+    renderPaneFoot();
+  }
+
+  /* =====================================================================
+     PLAYBACK
+     ===================================================================== */
+  function updateLive() {
+    const media = playerMedia();
+    const pct = (media.obj.watched / media.secs) * 100;
+    $$('[data-bind="fill"]').forEach((el) => (el.style.width = pct + '%'));
+    $$('[data-bind="knob"]').forEach((el) => (el.style.left = pct + '%'));
+    $$('[data-bind="time"]').forEach((el) => (el.textContent = `${fmt(media.obj.watched)} / ${fmt(media.secs)}`));
+    $$('[data-bind="banner-time"]').forEach((el) => (el.textContent = fmt(media.obj.watched)));
+    const sc = $('#scrub');
+    if (sc) { sc.setAttribute('aria-valuenow', Math.floor(media.obj.watched)); sc.setAttribute('aria-valuetext', `${fmt(media.obj.watched)} of ${fmt(media.secs)}`); }
+    if (sameItem() && !isBook()) {
+      const c = MCUR();
+      const rs = rowSub(c), sub = $('[data-bind="row-sub"]');
+      if (sub && rs) sub.textContent = rs;
+      const rc = $('[data-bind="row-sub-c"]'); if (rc && !c.done) rc.textContent = `${minsLeft(c)} min left`;
+      const rf = $('[data-bind="row-fill"]'); if (rf) rf.style.width = (c.watched / c.secs) * 100 + '%';
+      const vs = $('[data-bind="vid-sub"]'); if (vs) vs.textContent = `${fmt(c.watched)} of ${fmt(c.secs)}`;
+      const vf = $('[data-bind="vid-fill"]'); if (vf) vf.style.width = (c.watched / c.secs) * 100 + '%';
+      const fc = $('[data-bind="foot-chip"] span');
+      if (fc && !state.clip && state.view === 'player') fc.textContent = `Video ${fmt(c.watched)}`;
+      updateRing();
+    }
+  }
+  function renderPlayState() {
+    $$('[data-bind="live"]').forEach((el) => (el.textContent = liveLabel()));
+    $$('[data-bind="bars"]').forEach((el) => { el.classList.toggle('is-on', state.playing); el.setAttribute('aria-label', state.playing ? 'Audio playing' : 'Paused'); });
+    $$('[data-bind="play-ico"]').forEach((el) => (el.innerHTML = state.playing ? I.pause : I.play));
+    $$('#video, .dock-video, .mini-video').forEach((v) => v.classList.toggle('is-playing', state.playing));
+    $$('[data-bind="play-btn"]').forEach((b) => { b.innerHTML = state.playing ? I.pause : I.play; b.setAttribute('aria-label', state.playing ? 'Pause' : 'Play'); });
+    $$('[data-bind="play-btn-wrap"]').forEach((b) => b.setAttribute('aria-label', state.playing ? 'Pause' : 'Play'));
+  }
+  let timer = null;
+  function setPlaying(on) {
+    state.playing = on;
+    clearInterval(timer);
+    if (on) {
+      if (!state.mediaItem) state.mediaItem = state.item;
+      clearUpNext();
+      state.ended = false;
+      $$('[data-bind="endcard"]').forEach((ec) => { ec.hidden = true; ec.innerHTML = ''; });
+      timer = setInterval(() => {
+        const m = playerMedia();
+        m.obj.watched = Math.min(m.secs, m.obj.watched + 0.25 * state.speed);
+        if (m.obj.watched >= m.secs) return finishMedia();
+        updateLive();
+      }, 250);
+    }
+    renderPlayState();
+    if (state.tab === 'sessions' && !state.pdf && sameItem() && !isBook()) renderPaneBody(); // refresh Playing/Paused + row icons
+    updateBanner();
+    syncURL();
+  }
+
+  /* Up next countdown */
+  let upTimer = null;
+  function clearUpNext() { clearInterval(upTimer); upTimer = null; state.upNext = null; }
+  function showEndcard() {
+    const html = endcardHTML();
+    $$('[data-bind="endcard"]').forEach((ec) => { ec.innerHTML = html; ec.hidden = !html; });
+  }
+  function finishMedia() {
+    setPlaying(false);
+    state.ended = true;
+    if (!state.clip) {
+      const it = MI(), c = MCUR();
+      c.done = true; c.watched = c.secs;
+      if (it.sessions[c.n]) {
+        state.upNext = { n: c.n + 1, left: UPNEXT_SECS };
+        upTimer = setInterval(() => {
+          state.upNext.left -= 1;
+          if (state.upNext.left <= 0) { const n = state.upNext.n; clearUpNext(); return playNextSession(n); }
+          $$('[data-bind="upnext-left"], [data-bind="upnext-num"]').forEach((el) => (el.textContent = state.upNext.left));
+          $$('[data-bind="upnext-arc"]').forEach((el) => el.setAttribute('stroke-dashoffset', String(94.25 * (1 - state.upNext.left / UPNEXT_SECS))));
+        }, 1000);
+      }
+    }
+    showEndcard();
+    updateLive();
+    if (sameItem()) renderPaneBody();
+  }
+  function playNextSession(n) {
+    clearUpNext();
+    if (state.docked) {
+      const it = MI(), s = it.sessions[n - 1];
+      it.current = n;
+      if (s.watched >= s.secs) s.watched = 0;
+      state.ended = false;
+      renderDock();
+      if (sameItem()) { renderPaneBody(); updateRing(); }
+      setPlaying(true);
+      return;
+    }
+    openSession(n, true);
+  }
+
+  function goView(view) {
+    state.view = view;
+    state.tbMenu = null;
+    if (view === 'player') state.docked = false;
+    renderMain();
+    renderPaneBody();
+    updateChrome();
+    syncURL();
+  }
+  function openSession(n, autoplay, at) {
+    const it = IT(), s = it.sessions[n - 1];
+    setPlaying(false);
+    clearUpNext();
+    state.clip = null;
+    state.ended = false;
+    state.mediaItem = state.item;
+    it.current = n;
+    if (at != null) s.watched = Math.min(at, s.secs - 1);
+    else if (s.watched >= s.secs) s.watched = 0;
+    goView('player');
+    if (autoplay) setPlaying(true);
+  }
+  function playClip(obj, n, i, context) {
+    setPlaying(false);
+    clearUpNext();
+    const it = IT();
+    if (n) it.current = n;
+    state.mediaItem = state.item;
+    state.ended = false;
+    state.clip = { n: it.current, i: i == null ? -1 : i, title: obj.title, sub: obj.meta || '', secs: obj.secs || 180, watched: 0, context };
+    goView('player');
+    setPlaying(true);
+  }
+  function stopVideo() {
+    setPlaying(false);
+    clearUpNext();
+    if (document.fullscreenElement) document.exitFullscreen();
+    state.docked = false; state.dockBar = false; state.dockBarAuto = false;
+    state.clip = null; state.ended = false; state.mediaItem = null;
+  }
+  // Leaving the player for a book: dock the video if it's playing
+  function leavePlayerForBook() {
+    if (state.playing && (state.view === 'player' || state.docked)) {
+      if (document.fullscreenElement) document.exitFullscreen();
+      state.docked = true;
+      state.dockBar = !!state.pdf;
+      state.dockBarAuto = !!state.pdf;
+      return true;
+    }
+    if (!state.docked) stopVideo();
+    return state.docked;
+  }
+
+  function bindScrub() {
+    const sc = $('#scrub');
+    if (!sc) return;
+    const seekTo = (clientX) => {
+      const r = sc.getBoundingClientRect();
+      const pct = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+      const m = playerMedia();
+      m.obj.watched = Math.min(m.secs - 1, pct * m.secs);
+      if (state.ended) { state.ended = false; clearUpNext(); showEndcard(); }
+      updateLive();
+    };
+    sc.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      sc.setPointerCapture(e.pointerId);
+      seekTo(e.clientX);
+      const move = (ev) => seekTo(ev.clientX);
+      const up = () => { sc.removeEventListener('pointermove', move); sc.removeEventListener('pointerup', up); };
+      sc.addEventListener('pointermove', move);
+      sc.addEventListener('pointerup', up);
+    });
+    sc.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      seekRel(e.key === 'ArrowRight' ? 10 : -10);
+    });
+  }
+  function seekRel(d) {
+    const m = playerMedia();
+    m.obj.watched = Math.min(m.secs - 1, Math.max(0, m.obj.watched + d));
+    if (state.ended) { state.ended = false; clearUpNext(); showEndcard(); }
+    updateLive();
+  }
+
+  /* =====================================================================
+     NAVIGATION ACTIONS
+     ===================================================================== */
+  function setPaneOpen(open) {
+    state.paneOpen = open;
+    $('#pane').classList.remove('no-anim');
+    updateChrome();
+    syncURL();
+  }
+  function closePdf(silent) {
+    if (!state.pdf) return;
+    const prev = state.pdfPrev;
+    state.pdf = null;
+    state.pdfPrev = null;
+    if (prev) { state.tab = prev.tab; state.paneW = clampW(prev.w); }
+    if (state.dockBarAuto) { state.dockBar = false; state.dockBarAuto = false; }
+    if (!silent) { $('#pane').classList.remove('no-anim'); renderPaneBody(); updateChrome(); syncURL(); }
+  }
+  function openPdf(doc, context) {
+    if (!state.pdfPrev) state.pdfPrev = { tab: state.tab, w: state.paneW };
+    state.pdf = { id: doc.id || null, title: doc.title, sub: context, pages: doc.pages || 1, zoom: 100 };
+    $('#pane').classList.remove('no-anim');
+    state.paneW = clampW(isSmall() ? 480 : RANGES.wide.def);
+    state.paneOpen = true;
+    if (state.docked && !state.dockBar) { state.dockBar = true; state.dockBarAuto = true; }
+    closeMenus(true);
+    renderPaneBody(); updateChrome(); syncURL();
+  }
+  function selectTab(tab) {
+    closeMenus(true);
+    if (state.pdf) { closePdf(true); state.tab = tab; state.paneOpen = true; renderPaneBody(); updateChrome(); syncURL(); return; }
+    if (state.paneOpen && state.tab === tab) return setPaneOpen(false);
+    const changed = state.tab !== tab;
+    state.tab = tab;
+    if (changed) { state.resView = null; $('#pane-body').scrollTop = 0; renderPaneBody(); }
+    setPaneOpen(true);
+  }
+  function openWorkbook(page, focusId) {
+    if (state.item !== 'study') return;
+    leavePlayerForBook();
+    state.backTo = null;
+    state.wbPage = page;
+    state.focus = focusId || null;
+    goView('workbook');
+  }
+  function openReader(page, focusId) {
+    state.page = Math.min(ITEMS.ebook.pages, Math.max(1, page));
+    state.focus = focusId || null;
+    goView('reader');
+  }
+  function backToDetail() {
+    stopVideo();
+    state.focus = null; state.backTo = null;
+    goView('detail');
+  }
+  function switchItem(id) {
+    const toBook = ITEMS[id].kind === 'ebook';
+    if (toBook) leavePlayerForBook(); else stopVideo();
+    closePdf(true);
+    state.focus = null; state.resView = null; state.backTo = null;
+    Object.assign(state.nb, { filter: 'all', color: null, q: '', menuId: null, editing: null, viewMenu: false });
+    state.item = id;
+    state.view = toBook ? 'reader' : 'detail';
+    state.mainPdf = null;
+    ensureTab();
+    renderNav(); buildChrome(); renderMain();
+    $('#pane-body').scrollTop = 0;
+    renderPaneBody(); updateChrome(); syncURL();
+  }
+  // Move the docked/mini video back to the main view
+  function expandDocked() {
+    const fromWorkbook = state.view === 'workbook' ? { page: state.wbPage || continuePage().page } : null;
+    if (state.mediaItem && state.mediaItem !== state.item) {
+      closePdf(true);
+      state.item = state.mediaItem;
+      renderNav(); buildChrome();
+    }
+    state.docked = false; state.dockBar = false; state.dockBarAuto = false;
+    state.backTo = fromWorkbook;
+    goView('player');
+  }
+
+  /* ---------- Notebook actions ---------- */
+  const findEntry = (id) => IT().notebook.find((e) => e.id === id);
+  function closeMenus(silent) {
+    const nb = NB();
+    if (nb.menuId == null && !nb.viewMenu) return false;
+    nb.menuId = null; nb.viewMenu = false;
+    if (!silent && state.tab === 'notebook') renderPaneBody();
+    return true;
+  }
+  function nbOpenSource(e) {
+    const s = e.src;
+    closeMenus(true);
+    if (s.kind === 'video') { state.backTo = null; return openSession(s.n, true, s.t); }
+    if (s.kind === 'workbook') return openWorkbook(s.page, e.id);
+    if (s.kind === 'ebook') return openReader(s.page, e.id);
+    if (s.kind === 'pdf') {
+      if (state.pdf) closePdf(true);
+      const back = state.view === 'pdf' ? state.mainPdfBack : { view: state.view, wbPage: state.wbPage || continuePage().page };
+      if (state.view === 'player') leavePlayerForBook();
+      state.mainPdf = { id: s.id, title: s.title, sub: s.sub, pages: s.pages || 1, zoom: 100, page: s.page };
+      state.mainPdfBack = back;
+      return goView('pdf');
+    }
+    toast(`${s.ref} would open in the Bible reader, which isn't part of this prototype`);
+  }
+  function nbDelete(e) {
+    const list = IT().notebook, idx = list.indexOf(e);
+    if (idx < 0) return;
+    list.splice(idx, 1);
+    NB().menuId = null;
+    renderPaneBody(); updateBadge(); refreshRibbons(); refreshBookmarks();
+    if (state.view === 'workbook' || state.view === 'reader') renderMain();
+    toast(`${TYPE_META[e.type].label} deleted. Also removed from ${srcLabel(e)}.`, {
+      label: 'Undo',
+      fn: () => {
+        list.splice(Math.min(idx, list.length), 0, e);
+        renderPaneBody(); updateBadge();
+        if (state.view === 'workbook' || state.view === 'reader') renderMain();
+      }
+    });
+  }
+  function nbNew() {
+    const ctx = newNoteContext(), nb = NB();
+    const e = { id: 'new' + Date.now(), type: 'note', group: ctx.group, text: '', src: ctx.src, added: 'today', ts: Date.now(), isNew: true };
+    IT().notebook.unshift(e);
+    Object.assign(nb, { filter: 'all', color: null, q: '', order: 'session', menuId: null, viewMenu: false, editing: e.id });
+    nbExpanded().add(ctx.group);
+    renderPaneBody(); updateBadge();
+    const card = $(`.nb-card[data-entry="${e.id}"]`);
+    if (card) card.scrollIntoView({ block: 'nearest' });
+  }
+  function nbSave(e) {
+    const val = ($('#nb-edit') || {}).value || '', nb = NB();
+    if (e.type === 'highlight') e.note = val.trim();
+    else if (!val.trim() && e.isNew) { IT().notebook.splice(IT().notebook.indexOf(e), 1); nb.editing = null; renderPaneBody(); updateBadge(); return; }
+    else e.text = val.trim() || e.text;
+    const wasNew = e.isNew;
+    delete e.isNew;
+    nb.editing = null;
+    renderPaneBody(); updateBadge();
+    if (state.view === 'workbook' || state.view === 'reader') renderMain();
+    toast(wasNew ? 'Note added' : 'Changes saved');
+  }
+  function nbCancel(e) {
+    if (e.isNew) { IT().notebook.splice(IT().notebook.indexOf(e), 1); updateBadge(); }
+    NB().editing = null;
+    renderPaneBody();
+  }
+  function toggleBookmark(scope = 'main') {
+    const t = bookmarkTarget(scope);
+    if (!t) return;
+    const bm = t.list.find((e) => e.type === 'bookmark' && t.match(e));
+    if (bm) { t.list.splice(t.list.indexOf(bm), 1); toast(`Bookmark removed from ${t.label}`); }
+    else { t.list.unshift({ id: 'bm' + Date.now(), type: 'bookmark', added: 'today', ts: Date.now(), ...t.make() }); toast(`Bookmarked ${t.label}`); }
+    if (!IT().hasNotebook && IT().notebook.length) { IT().hasNotebook = true; buildChrome(); updateChrome(); }
+    refreshBookmarks(); refreshRibbons(); renderToolbar(); if (!state.pdf) renderPaneBody(); updateBadge();
+  }
+
+
+  /* =====================================================================
+     EVENTS
+     ===================================================================== */
+  document.addEventListener('click', (e) => {
+    // Clicking the padding of a session item row acts like clicking the row
+    if (e.target.classList && e.target.classList.contains('ci')) { const m = $('.ci-main', e.target); if (m) m.click(); return; }
+    const el = e.target.closest('[data-action]');
+    if (!e.target.closest('.nb-menu') && !(el && /^nb-(menu|viewmenu)$/.test(el.dataset.action))) {
+      if (closeMenus() && (!el || el.dataset.action === 'noop')) return;
+    }
+    { const pm = $('.pane-pages-menu'); if (pm && !pm.hidden && !e.target.closest('.pane-pages-menu') && !(el && el.dataset.action === 'pane-pages')) { pm.hidden = true; const pb = $('[data-action="pane-pages"]'); if (pb) pb.setAttribute('aria-expanded', 'false'); } }
+    if (state.tbMenu && !e.target.closest('.tb-menu') && !(el && el.dataset.action === 'tb-menu')) {
+      state.tbMenu = null; renderToolbar();
+      if (!el || el.dataset.action === 'noop') return;
+    }
+    if (!el) return;
+    if (el.getAttribute('aria-disabled') === 'true') return;
+    const a = el.dataset.action;
+    const n = el.dataset.n ? parseInt(el.dataset.n, 10) : null;
+    const it = IT();
+    switch (a) {
+      case 'noop': return;
+      case 'nav-item': return switchItem(el.dataset.item);
+      case 'back':
+        if (state.backTo) { const p = state.backTo.page; state.backTo = null; return openWorkbook(p); }
+        return backToDetail();
+      case 'back-detail': return backToDetail();
+      case 'library': return toast('My Library isn’t part of this prototype');
+      case 'redeem': return toast('Redeem code isn’t part of this prototype');
+      case 'resume': state.backTo = null; return openSession(doneCount() === TOTAL() ? 1 : it.current, true);
+      case 'share': return toast('Link copied');
+      case 'pdf-view': { // detail page "View" opens the PDF in the main view
+        const d = it.id === 'study' ? { ...it.pdf, id: 'leader-guide', pages: 64 } : it.pdf;
+        if (state.pdf) closePdf(true);
+        state.mainPdf = { id: d.id || null, title: d.title, sub: `${it.title} · Whole ${it.id === 'event' ? 'event' : 'study'}`, pages: d.pages || 1, zoom: 100, page: 1 };
+        state.mainPdfBack = { view: 'detail' };
+        return goView('pdf');
+      }
+      case 'cast': return toast('Casting to a TV isn’t part of this prototype');
+      case 'download': return toast(DL_TOAST);
+      case 'print': return toast('Print isn’t part of this prototype');
+      case 'open-main': { // move the pane PDF to the main view
+        const doc = { ...state.pdf };
+        closeMenus(true);
+        closePdf(true); // pane returns to its previous tab and width
+        const back = state.view === 'pdf' ? state.mainPdfBack : { view: state.view, wbPage: state.wbPage || (it.id === 'study' ? continuePage().page : null) };
+        if (state.view === 'player') leavePlayerForBook();
+        state.mainPdf = doc;
+        state.mainPdfBack = back;
+        $('#pane').classList.remove('no-anim');
+        return goView('pdf');
+      }
+      case 'pdf-to-pane': { // "Move to side panel"
+        const doc = state.mainPdf, back = state.mainPdfBack;
+        restoreFromMainPdf(back);
+        return openPdf(doc, doc.sub);
+      }
+      case 'main-pdf-back': return restoreFromMainPdf(state.mainPdfBack);
+      case 'pdf-close': return closePdf();
+      case 'pdf-zoom': {
+        const scope = el.dataset.scope, doc = pdfDoc(scope);
+        doc.zoom = Math.min(200, Math.max(50, doc.zoom + parseInt(el.dataset.d, 10)));
+        $$('[data-bind="pdf-zoom"]', scope === 'main' ? $('#main') : $('#pane')).forEach((x) => (x.textContent = doc.zoom + '%'));
+        fitPdf(scope);
+        return;
+      }
+      case 'tb-menu': state.tbMenu = state.tbMenu ? null : el.dataset.menu; return renderToolbar();
+      case 'pane-pages': {
+        const m = $('.pane-pages-menu'), open = m.hidden;
+        m.hidden = !open; el.setAttribute('aria-expanded', String(open));
+        if (open) { $$('button', m).forEach((b) => b.classList.toggle('is-on', +b.dataset.page === (state.pdf.page || 1))); const on = $('.is-on', m); if (on) on.scrollIntoView({ block: 'nearest' }); }
+        return;
+      }
+      case 'tb-goto-page': if (el.dataset.scope === 'pane') {
+        const m = $('.pane-pages-menu'); if (m) m.hidden = true;
+        state.pdf.page = +el.dataset.page; scrollPdfTo('pane', +el.dataset.page);
+        const pc = $('#pane [data-bind="pdf-page"]'); if (pc) pc.textContent = state.pdf.page;
+        refreshBookmarks(); return;
+      }
+        state.tbMenu = null; state.mainPdf.page = +el.dataset.page; renderToolbar(); scrollPdfTo('main', +el.dataset.page); renderPaneFoot(); refreshBookmarks(); return;
+      case 'tb-resume': {
+        state.tbMenu = null;
+        if (state.docked) return expandDocked();
+        const r = resumeInfo();
+        const back = state.view === 'workbook' ? { page: state.wbPage || continuePage().page } : null;
+        state.mainPdf = null;
+        openSession(r.n, true);
+        if (back) { state.backTo = back; renderMain(); }
+        return;
+      }
+      case 'font-size': state.fontStep = Math.min(FONT_STEPS.length - 1, Math.max(0, state.fontStep + parseInt(el.dataset.d, 10))); renderToolbar(); { const pc = $('.page-card'); if (pc) pc.style.setProperty('--fs', FONT_STEPS[state.fontStep]); } return;
+      case 'toggle-play':
+        if (state.upNext) return;
+        if (state.ended) { // replay after "Cancel"
+          const m = playerMedia(); m.obj.watched = 0; state.ended = false; showEndcard();
+          return setPlaying(true);
+        }
+        return setPlaying(!state.playing);
+      case 'seek-rel': return seekRel(parseInt(el.dataset.d, 10));
+      case 'upnext-play': { const nn = state.upNext.n; return playNextSession(nn); }
+      case 'upnext-cancel': clearUpNext(); showEndcard(); return;
+      case 'speed':
+        state.speed = SPEEDS[(SPEEDS.indexOf(state.speed) + 1) % SPEEDS.length];
+        el.textContent = speedLabel();
+        if (state.playing) setPlaying(true);
+        return;
+      case 'cc':
+        state.cc = !state.cc;
+        el.classList.toggle('is-on', state.cc);
+        el.setAttribute('aria-pressed', String(state.cc));
+        $('.video-caption').hidden = !state.cc;
+        return;
+      case 'fullscreen': {
+        const v = $('#video');
+        if (document.fullscreenElement) document.exitFullscreen(); else if (v.requestFullscreen) v.requestFullscreen();
+        return;
+      }
+      case 'play-session': state.backTo = null; return openSession(n, true);
+      case 'wb-watch': { // "Watch Session 5 video" on a workbook page
+        const page = state.wbPage || continuePage().page;
+        stopVideo();
+        openSession(n, true);
+        state.backTo = { page };
+        renderMain();
+        return;
+      }
+      case 'play-clip': {
+        const i = parseInt(el.dataset.i, 10), x = it.sessions[n - 1].contents[i];
+        state.backTo = null;
+        return playClip(x, n, i, `Session ${n} extra`);
+      }
+      case 'ci-more': { if (!it.moreOpen) it.moreOpen = new Set(); it.moreOpen.add(n); return renderPaneBody(); }
+      case 'toggle-session': {
+        const li = el.closest('.sess'), open = !it.expanded.has(n);
+        if (open) it.expanded.add(n); else it.expanded.delete(n);
+        li.classList.toggle('is-open', open);
+        el.setAttribute('aria-expanded', String(open));
+        $('.ci-list', li).hidden = !open;
+        return;
+      }
+      case 'open-workbook': return openWorkbook(parseInt(el.dataset.page, 10));
+      case 'wb-page': state.tbMenu = null; state.wbPage = parseInt(el.dataset.page, 10); state.focus = null; renderMain(); renderPaneFoot(); syncURL(); return;
+      case 'ebook-page': state.tbMenu = null; return openReader(parseInt(el.dataset.page, 10));
+      case 'toggle-bookmark': return toggleBookmark(el.dataset.scope || 'main');
+      case 'open-file': return openPdf(it.sessions[n - 1].contents[parseInt(el.dataset.i, 10)], `${it.title} · Session ${n}`);
+      case 'pane-toggle': return setPaneOpen(!state.paneOpen);
+      case 'pane-tab': return selectTab(el.dataset.tab);
+      case 'pane-width': setPaneW(RANGES[el.dataset.range].def, true); syncURL(); return;
+
+      /* Docked / mini player */
+      case 'dock-bar': state.dockBar = true; state.dockBarAuto = false; return renderDock();
+      case 'dock-unbar': state.dockBar = false; state.dockBarAuto = false; return renderDock();
+      case 'dock-expand': return expandDocked();
+      case 'dock-close': stopVideo(); renderDock(); if (sameItem()) renderPaneBody(); syncURL(); return;
+
+      /* Notebook */
+      case 'nb-filter': { const nb = NB(); nb.filter = el.dataset.f; if (nb.filter !== 'highlight') nb.color = null; return renderPaneBody(); }
+      case 'nb-color': NB().color = el.dataset.c || null; return renderPaneBody();
+      case 'nb-viewmenu': { const nb = NB(); nb.viewMenu = !nb.viewMenu; nb.menuId = null; renderPaneBody(); const f = $('.nb-viewmenu [aria-checked="true"]'); if (f) f.focus(); return; }
+      case 'nb-view': NB()[el.dataset.key] = el.dataset.val; return renderPaneBody();
+      case 'nb-group': { const g = parseInt(el.dataset.g, 10), exp = nbExpanded(); if (exp.has(g)) exp.delete(g); else exp.add(g); return renderNbList(); }
+      case 'nb-menu': {
+        const nb = NB();
+        nb.menuId = nb.menuId === el.dataset.id ? null : el.dataset.id;
+        nb.viewMenu = false;
+        renderNbList();
+        const f = $('.nb-menu [role="menuitem"]'); if (f) f.focus();
+        return;
+      }
+      case 'nb-srcgroup': { const k = el.dataset.k, s = NB().srcCollapsed; if (s.has(k)) s.delete(k); else s.add(k); return renderNbList(); }
+      case 'nb-src': return nbOpenSource(findEntry(el.dataset.id));
+      case 'nb-edit': { const nb = NB(); nb.editing = el.dataset.id; nb.menuId = null; return renderNbList(); }
+      case 'nb-copy': {
+        const x = findEntry(el.dataset.id);
+        NB().menuId = null;
+        try { navigator.clipboard && navigator.clipboard.writeText(x.text + (x.note ? `\n${x.note}` : '')).catch(() => {}); } catch (_) {}
+        renderNbList();
+        return toast('Copied to clipboard');
+      }
+      case 'nb-delete': return nbDelete(findEntry(el.dataset.id));
+      case 'nb-save': return nbSave(findEntry(el.dataset.id));
+      case 'nb-cancel': return nbCancel(findEntry(el.dataset.id));
+      case 'nb-new': return nbNew();
+
+      /* Resources */
+      case 'res-view': state.resView = el.dataset.v; state.resGroup = null; $('#pane-body').scrollTop = 0; renderPaneBody(); renderPaneHead(); return;
+      case 'res-back': state.resView = null; renderPaneBody(); renderPaneHead(); return;
+      case 'res-group': { const g = parseInt(el.dataset.g, 10), openG = state.resGroup == null ? it.current : state.resGroup; state.resGroup = openG === g ? -1 : g; return renderPaneBody(); }
+      case 'res-play': {
+        const x = resolveRes(el);
+        state.backTo = null;
+        if (x.intro) return openSession(1, true);
+        if (el.dataset.src === 'session') return playClip(x, x.session, x.i, `Session ${x.session} extra`);
+        const g = el.dataset.g ? parseInt(el.dataset.g, 10) : 0;
+        return playClip(x, g || null, null, g ? `Session ${g} extra` : 'Author extra');
+      }
+      case 'res-open': return openPdf(resolveRes(el), `${it.title} · ${el.dataset.src === 'session' || el.dataset.src === 'vguide' ? `Session ${el.dataset.n}` : el.dataset.src === 'extra' ? `Session ${el.dataset.g} extra` : it.id === 'event' ? 'Event files' : 'Study files'}`);
+      case 'res-save': return toast(DL_TOAST);
+      case 'res-bible': return toast(`The ${el.dataset.abbr} would open in the Bible reader, which isn't part of this prototype`);
+      case 'res-store': return toast(STORE_TOAST);
+    }
+  });
+
+  document.addEventListener('input', (e) => { if (e.target.id === 'nb-q') { NB().q = e.target.value; renderNbList(); } });
+
+  document.addEventListener('fullscreenchange', () => {
+    const b = $('[data-action="fullscreen"]');
+    if (b) { b.innerHTML = document.fullscreenElement ? I.exitFullscreen : I.fullscreen; b.setAttribute('aria-label', document.fullscreenElement ? 'Exit full screen' : 'Full screen'); }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '\\' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); return setPaneOpen(!state.paneOpen); }
+    const tag = (e.target.tagName || '').toLowerCase();
+    const typing = ['input', 'textarea', 'select'].includes(tag);
+    // Researcher control (hidden): Shift+E skips to 5 seconds before the end
+    if (e.shiftKey && (e.key === 'E' || e.key === 'e') && !typing && hasVideo()) {
+      const m = playerMedia();
+      m.obj.watched = Math.max(0, m.secs - 5);
+      updateLive();
+      if (!state.playing && !state.ended) setPlaying(true);
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (closeMenus()) return;
+      if (NB().editing) { const x = findEntry(NB().editing); if (x) nbCancel(x); return; }
+    }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.id === 'nb-edit') { const x = findEntry(NB().editing); if (x) nbSave(x); return; }
+    if (e.key === ' ' && state.view === 'player' && !typing && tag !== 'button' && e.target.getAttribute('role') !== 'slider') {
+      e.preventDefault();
+      if (!state.ended) setPlaying(!state.playing);
+    }
+  });
+
+  // Refit PDF pages once the pane finishes animating to a new width
+  $('#pane').addEventListener('transitionend', (e) => { if (e.propertyName === 'width') { fitPdf('pane'); fitPdf('main'); positionMini(); } });
+
+  /* ---------- Init ---------- */
+  const wantPlaying = params.get('playing') === '1';
+  const wantDocked = params.get('docked') === '1';
+  if (!isBook() && (wantPlaying || wantDocked)) state.mediaItem = state.item;
+  if (wantDocked && !isBook() && (state.view === 'workbook' || state.view === 'detail')) { state.docked = true; }
+  ensureTab();
+  renderNav();
+  buildChrome();
+  renderMain();
+  {
+    const pdfId = params.get('pdf');
+    if (pdfId && pdfId in PDF_IDS && IT().resources && IT().resources.files[PDF_IDS[pdfId]]) {
+      const f = IT().resources.files[PDF_IDS[pdfId]];
+      state.pdfPrev = { tab: state.tab, w: state.paneW };
+      state.pdf = { id: pdfId, title: f.title, sub: `${IT().title} · Study files`, pages: f.pages, zoom: 100 };
+      state.paneW = clampW(isSmall() ? 480 : RANGES.wide.def);
+      state.paneOpen = true;
+      if (state.docked) { state.dockBar = true; state.dockBarAuto = true; }
+    }
+  }
+  renderPaneBody();
+  $('#pane').classList.add('no-anim');
+  updateChrome();
+  requestAnimationFrame(() => requestAnimationFrame(() => $('#pane').classList.remove('no-anim')));
+  if (wantPlaying && !isBook() && (state.view === 'player' || state.docked)) setPlaying(true);
+  syncURL();
+})();

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Test Setup · Lifeway Desktop Prototype</title>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { --brand:#fdb528; --text:#414042; --text-2:#808080; --border:#dcdcdc; --sunken:#f7f7f7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Sofia Pro", "Figtree", system-ui, sans-serif; color: var(--text); background: var(--sunken); }
+    main { max-width: 760px; margin: 0 auto; padding: 40px 24px 64px; }
+    h1 { font-size: 24px; margin: 0 0 6px; }
+    h2 { font-size: 15px; margin: 32px 0 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
+    p.lead { color: var(--text-2); margin: 0 0 8px; }
+    ol { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    li { border-top: 1px solid var(--border); }
+    li:first-child { border-top: 0; }
+    li a { display: flex; align-items: center; gap: 14px; padding: 14px 16px; color: inherit; text-decoration: none; }
+    li a:hover { background: #fff8e8; }
+    .num { flex: 0 0 26px; height: 26px; border-radius: 50%; background: var(--brand); display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+    .label { font-weight: 600; }
+    code { font-size: 12px; color: var(--text-2); display: block; margin-top: 2px; word-break: break-all; }
+    .builder { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    label.check { flex-direction: row; align-items: center; gap: 6px; align-self: end; padding-bottom: 8px; }
+    label { font-size: 12px; font-weight: 600; display: flex; flex-direction: column; gap: 4px; }
+    select, input { font: inherit; padding: 7px 8px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+    .out { margin-top: 14px; display: flex; gap: 8px; align-items: center; }
+    .out input { flex: 1; font-size: 12px; }
+    button, .open { font: inherit; font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 2px solid var(--text); background: #fff; color: var(--text); cursor: pointer; text-decoration: none; }
+    .open { background: var(--brand); border-color: var(--brand); }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 12px; border-top: 1px solid var(--border); vertical-align: top; }
+    th { background: #fafafa; border-top: 0; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Test setup</h1>
+  <p class="lead">Each link opens the prototype in an exact starting state. State lives in memory, so reloading a link resets it. Not linked from the app.</p>
+
+  <h2>Starting states</h2>
+  <ol id="links"></ol>
+
+  <h2>Build another link</h2>
+  <div class="builder">
+    <div class="fields">
+      <label>item<select id="f-item"><option>study</option><option>event</option><option>ebook</option></select></label>
+      <label>view<select id="f-view"><option>detail</option><option>player</option><option>workbook</option><option>reader</option></select></label>
+      <label>pane<select id="f-pane"><option>open</option><option>closed</option></select></label>
+      <label>tab<select id="f-tab"><option>sessions</option><option>notebook</option><option>resources</option></select></label>
+      <label>width<select id="f-width"><option>compact</option><option selected>medium</option><option>wide</option></select></label>
+      <label>exact width (optional, 280–720)<input id="f-wpx" placeholder="e.g. 410"></label>
+      <label>session<select id="f-session"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option></select></label>
+      <label>t (optional, mm:ss watched)<input id="f-t" placeholder="e.g. 05:30"></label>
+      <label>page (optional)<input id="f-page" placeholder="eBook page or workbook page"></label>
+      <label>pdf (optional)<select id="f-pdf"><option value="">none</option><option>leader-guide</option><option>viewer-guide</option><option>devotional</option><option>memory-verse-cards</option><option>discussion-slides</option></select></label>
+      <label class="check"><input type="checkbox" id="f-playing"> playing=1</label>
+      <label class="check"><input type="checkbox" id="f-docked"> docked=1</label>
+    </div>
+    <div class="out">
+      <input id="out" readonly aria-label="Generated link">
+      <button type="button" id="copy">Copy</button>
+      <a class="open" id="open" href="#">Open</a>
+    </div>
+  </div>
+
+  <h2>Parameters</h2>
+  <table>
+    <tr><th>Param</th><th>Values</th><th>Notes</th></tr>
+    <tr><td>item</td><td>study · event · ebook</td><td>Which library item. Default study (Experiencing God). event = Lifeway Women Live 2026. ebook = Experiencing God (eBook), always opens in the reader; its first tab is Contents (tab=contents).</td></tr>
+    <tr><td>view</td><td>detail · player · workbook · reader</td><td>Main view. Default detail. workbook = the book reader for the study workbook (starts at p. 59). reader is used by the eBook.</td></tr>
+    <tr><td>pane</td><td>open · closed</td><td>Right pane. Default open.</td></tr>
+    <tr><td>tab</td><td>sessions · notebook · resources</td><td>Default sessions. Used when the pane opens.</td></tr>
+    <tr><td>width</td><td>compact · medium · wide · or a number</td><td>Pane content width (not counting the 56px icon strip). Ranges: Compact 280–319 (default 280), Medium 320–480 (default 360), Wide 481–720 (default 640). <b>normal</b> still works as an alias for medium. An exact number such as <b>410</b> opens at that width (clamped to 280–720). In windows under 1250px, Wide is unavailable and the pane is capped at 480.</td></tr>
+    <tr><td>session</td><td>1–8 (study) · 1–11 (event)</td><td>Current session. Earlier sessions are complete. Defaults: study 4 (18:42 watched), event 6 (10:40 watched). Any other session starts unwatched, so session=1 is brand new.</td></tr>
+    <tr><td>page</td><td>number</td><td>eBook: reader page (default 44). Study with view=workbook: workbook page.</td></tr>
+    <tr><td>t</td><td>mm:ss or seconds</td><td>Optional. Time already watched in the current session.</td></tr>
+    <tr><td>playing</td><td>1</td><td>The video is playing when the page loads (with view=player, or with docked=1).</td></tr>
+    <tr><td>docked</td><td>1</td><td>The video starts docked at the top of the pane. Use with view=workbook. If pane=closed, it shows as the floating mini-player.</td></tr>
+    <tr><td>pdf</td><td>leader-guide · viewer-guide · devotional · memory-verse-cards · discussion-slides</td><td>Opens that study file in the pane at Wide (480 in small windows). Its back arrow returns to the tab and width from the URL.</td></tr>
+  </table>
+
+  <h2>Researcher controls</h2>
+  <p class="lead"><b>Shift + E</b> in the player (or with the video docked) skips to 5 seconds before the end of the video. It's hidden from participants; use it to reach the Up next card. The “Video 10 seconds from the end” link above does the same from a fresh load.</p>
+</main>
+<script>
+  const APP = '../index.html';
+  const LINKS = [
+    ['Detail page, pane open',                     { view: 'detail', pane: 'open', tab: 'sessions', width: 'medium', session: 4 }],
+    ['Detail page, pane closed',                   { view: 'detail', pane: 'closed', tab: 'sessions', width: 'medium', session: 4 }],
+    ['Player, pane open on Sessions',              { view: 'player', pane: 'open', tab: 'sessions', width: 'medium', session: 4 }],
+    ['Player, pane closed',                        { view: 'player', pane: 'closed', tab: 'sessions', width: 'medium', session: 4 }],
+    ['Player, Notebook open',                      { view: 'player', pane: 'open', tab: 'notebook', width: 'medium', session: 4 }],
+    ['Player, Resources open',                     { view: 'player', pane: 'open', tab: 'resources', width: 'medium', session: 4 }],
+    ['New study (before Session 1), Resources open', { view: 'detail', pane: 'open', tab: 'resources', width: 'medium', session: 1 }],
+    ['Event, Sessions open',                       { item: 'event', view: 'detail', pane: 'open', tab: 'sessions', width: 'medium', session: 6 }],
+    ['eBook, Notebook open',                       { item: 'ebook', view: 'reader', pane: 'open', tab: 'notebook', width: 'medium', page: 44 }],
+    ['Video playing, workbook open (video docked)', { view: 'workbook', pane: 'open', tab: 'sessions', width: 'medium', session: 4, page: 59, playing: 1, docked: 1 }],
+    ['Video docked + Leader guide open',           { view: 'workbook', pane: 'open', tab: 'resources', width: 'medium', session: 4, page: 59, playing: 1, docked: 1, pdf: 'leader-guide' }],
+    ['Video 10 seconds from the end',              { view: 'player', pane: 'open', tab: 'sessions', width: 'medium', session: 4, t: '42:00', playing: 1 }],
+    ['Pane at Compact (280)',                      { view: 'player', pane: 'open', tab: 'sessions', width: 'compact', session: 4 }],
+    ['Pane at Wide (640)',                         { view: 'player', pane: 'open', tab: 'sessions', width: 'wide', session: 4 }]
+  ];
+  const url = (p) => APP + '?' + new URLSearchParams(p).toString();
+  document.getElementById('links').innerHTML = LINKS.map(([label, p], i) => {
+    const u = url(p);
+    return `<li><a href="${u}"><span class="num">${i + 1}</span><span><span class="label">${label}</span><code>${u.replace('../index.html', '')}</code></span></a></li>`;
+  }).join('');
+
+  const f = (id) => document.getElementById(id);
+  function build() {
+    const p = { item: f('f-item').value, view: f('f-view').value, pane: f('f-pane').value, tab: f('f-tab').value, width: f('f-width').value, session: f('f-session').value };
+    const t = f('f-t').value.trim();
+    if (t) p.t = t;
+    const wpx = f('f-wpx').value.trim();
+    if (/^\d+$/.test(wpx)) p.width = wpx;
+    if (f('f-pdf').value) p.pdf = f('f-pdf').value;
+    if (f('f-playing').checked) p.playing = 1;
+    if (f('f-docked').checked) p.docked = 1;
+    const pg = f('f-page').value.trim();
+    if (pg) p.page = pg;
+    if (p.item === 'ebook') { delete p.session; delete p.t; p.view = 'reader'; }
+    const rel = url(p);
+    f('open').href = rel;
+    f('out').value = new URL(rel, location.href).href;
+  }
+  document.querySelectorAll('select, input:not(#out)').forEach((el) => el.addEventListener('input', build));
+  f('copy').addEventListener('click', () => {
+    navigator.clipboard?.writeText(f('out').value);
+    f('copy').textContent = 'Copied';
+    setTimeout(() => (f('copy').textContent = 'Copy'), 1200);
+  });
+  build();
+</script>
+</body>
+</html>
