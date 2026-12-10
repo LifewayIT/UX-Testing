@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UX admin – Account switcher prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root { --page: #f7f7f7; --surface: #fff; --surface-2: #f2f2f2; --ink: #333; --ink-2: #5c5c5c; --line: #dcdcdc; --link: #2f5b9a; --navy: #3f5f8f; --green: #2e7d32; --green-bg: #d9efd5; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --page: #18191b; --surface: #232528; --surface-2: #2c2f33; --ink: #ececec; --ink-2: #b4b4b4; --line: #3b3e43; --link: #8db4ef; --navy: #5b7fb8; --green: #7fcf86; --green-bg: #1f3a22; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font-family: "Figtree", "Helvetica Neue", Arial, sans-serif; font-size: 15px; line-height: 1.45; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+header { background: var(--surface); border-bottom: 1px solid var(--line); }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 20px 24px; }
+h1 { font-size: 26px; margin: 0; }
+header p { margin: 4px 0 0; color: var(--ink-2); }
+h2 { font-size: 20px; margin: 28px 0 12px; }
+.card { background: var(--surface); border-radius: 14px; padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+.opts { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.opts label { display: flex; gap: 8px; align-items: center; }
+.task { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; margin-bottom: 16px; }
+.task h3 { grid-column: 1 / -1; margin: 0; font-size: 18px; }
+.label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 4px; }
+.say { background: var(--surface-2); border-left: 4px solid var(--navy); border-radius: 8px; padding: 10px 12px; }
+.url { display: flex; gap: 8px; align-items: center; }
+.url code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font-size: 13px; }
+button, .btn { font: inherit; font-size: 13px; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 7px 10px; cursor: pointer; text-decoration: none; white-space: nowrap; }
+button:hover, .btn:hover { border-color: var(--ink-2); }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.full { grid-column: 1 / -1; }
+.log { max-height: 420px; overflow: auto; font-size: 13px; }
+.sess { border-top: 1px solid var(--line); padding: 10px 0; }
+.sess:first-child { border-top: 0; }
+.sess b { display: block; margin-bottom: 4px; }
+.ok { color: var(--green); font-weight: 700; }
+.note { color: var(--ink-2); font-size: 13px; }
+.toolbar { display: flex; gap: 8px; margin-bottom: 10px; }
+@media (max-width: 760px) { .task { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>UX admin: Account switcher prototype</h1><p>For the research team. Participants never see this page; it isn’t linked from the prototype.</p></div></header>
+<main class="wrap">
+  <h2>URL options</h2>
+  <div class="card opts">
+    <label><input type="checkbox" id="optBanner"> Show the task banner inside the prototype</label>
+    <label><input type="checkbox" id="optOneChurch"> Link the user to one church only (default is two)</label>
+  </div>
+
+  <h2>Tasks</h2>
+  <div id="tasks"></div>
+
+  <h2>Free explore</h2>
+  <div class="card task" id="free"></div>
+
+  <h2>Session log (this browser)</h2>
+  <div class="card">
+    <div class="toolbar"><button id="refresh">Refresh</button><button id="clear">Clear log</button></div>
+    <p class="note" style="margin-top:0">Shows sessions run in this browser, such as moderated sessions on your machine. Remote participants’ sessions are recorded by your testing tool, not here.</p>
+    <div class="log" id="log"></div>
+  </div>
+</main>
+<script>
+(function () {
+  var TASKS = [
+    { id: 't1', name: 'Task 1: Move items to the church cart',
+      say: 'You’ve added a few items to your cart. Your church needs these items. Buy them for Mount Zion.',
+      setup: 'Signed in, shopping for the personal account on the shop page. The personal cart has 3 items.',
+      done: 'All three items are in Mount Zion’s cart, with none left in the personal cart.' },
+    { id: 't2', name: 'Task 2: Move a personal item out of the church cart',
+      say: 'You have items for the church and one item for yourself in the church cart. Buy your item personally.',
+      setup: 'Signed in, shopping for Mount Zion, on the cart page. Mount Zion’s cart has bulletins, a Ministry Grid subscription (church/org only) and Experiencing God.',
+      done: 'Experiencing God is in the personal cart and out of Mount Zion’s cart.' },
+    { id: 't3', name: 'Task 3: Bring an item over from another cart',
+      say: 'You’re shopping for Mount Zion and remember you added a book to your personal cart earlier. Add it to this order.',
+      setup: 'Signed in, shopping for Mount Zion on the shop page. The personal cart has All Who Draw Near.',
+      done: 'All Who Draw Near is in Mount Zion’s cart.' },
+    { id: 't4', name: 'Task 4: Guest signs in at checkout',
+      say: 'Without signing in, add a few items and go to checkout. Sign in, then buy them for Mount Zion.',
+      setup: 'Logged out on the shop page. Mount Zion and the personal cart have items from a previous session.',
+      done: 'After signing in, every item added as a guest is in Mount Zion’s order (chosen in the “Who is this order for?” modal).' },
+    { id: 't5', name: 'Task 5: Add from the review sheet',
+      say: 'Check out for Mount Zion. While you’re checking out, also buy the devotional you left in your personal cart last week.',
+      setup: 'Logged out on the cart page with one item in the guest cart. The personal cart has All Who Draw Near and another book.',
+      done: 'After signing in for Mount Zion, All Who Draw Near has been added from the review sheet.' }
+  ];
+  var base = new URL('index.html', location.href).href;
+  var goalBase = new URL('complete.html', location.href).href;
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function opts() { var q = ''; if (document.getElementById('optBanner').checked) q += '&banner=1'; if (document.getElementById('optOneChurch').checked) q += '&churches=1'; return q; }
+  function urlRow(label, url, open) {
+    return '<div><div class="label">' + label + '</div><div class="url"><code>' + esc(url) + '</code><button data-copy="' + esc(url) + '">Copy</button>' + (open ? '<a class="btn" href="' + esc(url) + '" target="_blank" rel="noopener">Open</a>' : '') + '</div></div>';
+  }
+  function render() {
+    var o = opts();
+    document.getElementById('tasks').innerHTML = TASKS.map(function (t) {
+      return '<div class="card task"><h3>' + esc(t.name) + '</h3>' +
+        '<div class="full"><div class="label">Instructions for the participant</div><div class="say">' + esc(t.say) + '</div></div>' +
+        '<div><div class="label">Starting state</div>' + esc(t.setup) + '</div>' +
+        '<div><div class="label">Success when</div>' + esc(t.done) + '</div>' +
+        urlRow('Start URL', base + '?task=' + t.id + o, true) +
+        urlRow('Goal URL', goalBase + '?task=' + t.id, false) + '</div>';
+    }).join('');
+    document.getElementById('free').innerHTML =
+      urlRow('Logged out (default)', base + (o ? '?' + o.slice(1) : ''), true) +
+      urlRow('Signed in, personal account', base + '?task=free' + o, true);
+  }
+  function renderLog() {
+    var all = []; try { all = JSON.parse(localStorage.getItem('lwProtoLog') || '[]'); } catch (e) {}
+    var el = document.getElementById('log');
+    if (!all.length) { el.innerHTML = '<p class="note">No sessions recorded in this browser yet.</p>'; return; }
+    var groups = {}; var order = [];
+    all.forEach(function (r) { if (!groups[r.s]) { groups[r.s] = []; order.push(r.s); } groups[r.s].push(r); });
+    el.innerHTML = order.reverse().map(function (s) {
+      var rows = groups[s]; var first = rows[0];
+      var done = rows.some(function (r) { return r.msg.indexOf('TASK COMPLETE') === 0; });
+      return '<div class="sess"><b>' + esc(new Date(first.at).toLocaleString()) + ' · ' + esc(first.task) + (done ? ' · <span class="ok">complete</span>' : '') + '</b>' +
+        rows.map(function (r) { return '<div>' + esc(new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })) + '  ' + esc(r.msg) + '</div>'; }).join('') + '</div>';
+    }).join('');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-copy]');
+    if (b) { var v = b.getAttribute('data-copy'); (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500); }, function () { b.textContent = 'Select & copy'; }); }
+    if (e.target.id === 'refresh') renderLog();
+    if (e.target.id === 'clear') { try { localStorage.removeItem('lwProtoLog'); } catch (x) {} renderLog(); }
+  });
+  document.getElementById('optBanner').addEventListener('change', render);
+  document.getElementById('optOneChurch').addEventListener('change', render);
+  render(); renderLog();
+})();
+</script>
+</body>
+</html>
