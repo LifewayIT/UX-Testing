@@ -378,6 +378,17 @@ body.is-checkout .bar { padding: 20px 24px; }
 .sh-intro { background: var(--surface-2); border-left: 5px solid var(--navy); border-radius: 10px; padding: 16px 18px; margin-bottom: 22px; }
 .sh-intro h3 { font-size: 21px; margin: 0 0 6px; line-height: 1.3; }
 .sh-intro p { margin: 0; font-size: 16px; line-height: 1.5; }
+.sh-acts-r { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin: 0; }
+.sh-acts-r .linkbtn { font-size: 14px; white-space: nowrap; }
+.mstat.removed { background: var(--surface-2); color: var(--ink-2); }
+.sh-item.is-done h4, .sh-item.is-done .note { color: var(--ink-2); }
+.sh-group { font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-2); margin: 8px 0 12px; }
+.dup-note { margin-top: 6px; font-size: 13px; line-height: 1.4; color: #8a5a00; background: #fff4dc; border-radius: 6px; padding: 6px 8px; }
+.added-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.added-wrap .linkbtn { font-size: 14px; }
+.sh-saved { font-size: 14px; color: var(--ink-2); margin: 8px 0 0; }
+.sh-saved:empty { display: none; }
+.sh-saved .linkbtn { font-size: 14px; }
 #sheetRoot:has(.sheet) + .toasts { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
 
 /* Review sheet */
@@ -511,7 +522,7 @@ body.is-checkout .bar { padding: 20px 24px; }
 
   let state, undoStack = [], openPop = null, toastTimers = new Map();
   const params = new URLSearchParams(location.search);
-  let settings = { churches: params.get('churches') === '1' ? 1 : 2, showTask: params.get('banner') === '1' };
+  let settings = { churches: params.get('churches') === '2' ? 2 : 1, showTask: params.get('banner') === '1' };
   const SESSION = Date.now().toString(36);
   const log = [];
 
@@ -870,10 +881,11 @@ body.is-checkout .bar { padding: 20px 24px; }
     guestLines.forEach(g => { const ex = state.carts[id].find(l => l.pid === g.pid); if (ex) ex.qty += g.qty; else state.carts[id].push({ ...g }); });
     state.active = id;
     const merged = {}; prev.forEach(l => { merged[l.pid] = l.qty; });
-    state.review = { merged };
+    const today = {}; guestLines.forEach(l => { today[l.pid] = (today[l.pid] || 0) + l.qty; });
+    state.review = { merged, order: prev.map(l => l.pid), done: {}, today };
     record(`Ordering for ${A(id).short}. Guest items: ${guestLines.map(l => P(l.pid).title).join(', ') || 'none'}. Merged from previous session: ${prev.map(l => P(l.pid).title).join(', ') || 'none'}`);
     state.sheetAdded = [];
-    state.sheetOpen = reviewOthers().length > 0;
+    state.sheetOpen = reviewItems().length > 0 || reviewOthers().length > 0;
     if (state.sheetOpen) record('Review sheet opened');
     go('checkout');
   }
@@ -893,7 +905,47 @@ body.is-checkout .bar { padding: 20px 24px; }
     r.merged[pid] = 0; return take;
   }
   function putInto(list, pid, q) { const ex = list.find(l => l.pid === pid); if (ex) ex.qty += q; else list.push({ pid, qty: q }); }
+  function savedPointer() {
+    const n = state.saved[state.active].length;
+    return n ? `You have ${items(n)} saved for later in ${esc(cartPossessive(state.active))}. To view or change them, <button class="linkbtn" data-sheet-cart>go back to your cart</button>.` : '';
+  }
   function sheetAction(kind, pid, acct) {
+    if (kind === 'unadd') {
+      const entry = (state.sheetAdded || []).find(x => x.pid === pid && x.from === acct); if (!entry) return;
+      const cart = state.carts[state.active]; const line = cart.find(l => l.pid === pid); if (!line) return;
+      const q = Math.min(entry.qty, line.qty); line.qty -= q; if (line.qty <= 0) cart.splice(cart.indexOf(line), 1);
+      putInto(state.carts[acct], pid, q);
+      state.sheetAdded = state.sheetAdded.filter(x => x !== entry);
+      const p = P(pid);
+      record(`Review sheet: removed “${p.title}” from this order (back to ${A(acct).short})`);
+      toast(`Removed “${p.title}” from this order. It’s back in ${cartPossessive(acct)}.`);
+      render(true);
+      const root = document.getElementById('sheetRoot');
+      const row = root.querySelector(`[data-row="${acct}:${pid}"]`);
+      if (row) { row.classList.remove('is-added'); const w = row.querySelector('.added-wrap'); if (w) { const b = document.createElement('button'); b.className = 'btn-cart'; b.dataset.sheet = 'add'; b.dataset.pid = pid; b.dataset.acct = acct; b.innerHTML = CART_PLUS + 'Add to this order'; w.replaceWith(b); b.focus(); } }
+      const tot = root.querySelector('#sheetTotal'); if (tot) tot.textContent = money(state.carts[state.active].reduce((t, l) => t + P(l.pid).price * l.qty, 0));
+      return;
+    }
+    if (kind === 'msave' || kind === 'mremove') {
+      const snapM = JSON.stringify({ carts: state.carts, saved: state.saved, review: state.review });
+      const q = takeMerged(pid); if (!q) return;
+      if (kind === 'msave') putInto(state.saved[state.active], pid, q);
+      state.review.done = state.review.done || {};
+      state.review.done[pid] = { s: kind === 'msave' ? 'saved' : 'removed', q };
+      const p = P(pid);
+      const tq = (state.review.today || {})[pid] || 0;
+      const msg = (kind === 'msave' ? `Saved ${q} of “${p.title}” for later in ${cartPossessive(state.active)}.` : `Removed ${q} of “${p.title}” from this order.`) + (tq ? ` The ${tq} you added today stays in this order.` : '');
+      record('Review sheet: ' + msg);
+      toast(msg, { action: 'Undo', onAction: () => { const o = JSON.parse(snapM); state.carts = o.carts; state.saved = o.saved; state.review = o.review; record('Undo'); render(); } });
+      render(true);
+      const root = document.getElementById('sheetRoot');
+      const row = root.querySelector(`[data-mrow="${pid}"]`);
+      if (row && tq) { const dn = row.querySelector('.dup-note'); if (dn) dn.textContent = `The ${tq} you added today stays in this order.`; }
+      if (row) { const acts = row.querySelector('.sh-acts'); const sp = document.createElement('span'); sp.className = 'added mstat' + (kind === 'mremove' ? ' removed' : ''); sp.tabIndex = -1; sp.textContent = kind === 'msave' ? 'Saved for later' : 'Removed'; if (acts) acts.replaceWith(sp); row.classList.add('is-done'); sp.focus(); }
+      const sv = root.querySelector('#shSaved'); if (sv) sv.innerHTML = savedPointer();
+      const tot = root.querySelector('#sheetTotal'); if (tot) tot.textContent = money(state.carts[state.active].reduce((t, l) => t + P(l.pid).price * l.qty, 0));
+      return;
+    }
     const snap = JSON.stringify({ carts: state.carts });
     const a = A(state.active); const src = state.carts[acct];
     const pids = kind === 'add' ? [pid] : src.map(l => l.pid);
@@ -916,7 +968,7 @@ body.is-checkout .bar { padding: 20px 24px; }
       const row = root.querySelector(`[data-row="${acct}:${x.pid}"]`); if (!row) return;
       row.classList.add('is-added');
       const b = row.querySelector('[data-sheet]');
-      if (b) { const sp = document.createElement('span'); sp.className = 'added'; sp.tabIndex = -1; sp.textContent = '✓ Added'; b.replaceWith(sp); focusEl = focusEl || sp; }
+      if (b) { const wrap = document.createElement('span'); wrap.className = 'added-wrap'; wrap.innerHTML = `<span class="added" tabindex="-1">✓ Added</span><button class="linkbtn" data-sheet="unadd" data-pid="${x.pid}" data-acct="${acct}">Remove</button>`; b.replaceWith(wrap); focusEl = focusEl || wrap.querySelector('.added'); }
     });
     const eligible = state.carts[acct].filter(l => !(P(l.pid).churchOnly && A(state.active).type !== 'church'));
     if (eligible.length < 2) { const aa = root.querySelector(`[data-sheet="addAll"][data-acct="${acct}"]`); if (aa) aa.remove(); }
@@ -947,17 +999,33 @@ body.is-checkout .bar { padding: 20px 24px; }
     const total = cart.reduce((t, l) => t + P(l.pid).price * l.qty, 0);
     const added = state.sheetAdded || [];
     const sections = others().map(o => ({ o, lines: state.carts[o.id], added: added.filter(x => x.from === o.id) })).filter(x => x.lines.length || x.added.length);
+    const r = state.review || { order: [], done: {} };
+    const live = new Map(reviewItems());
+    const mRows = (r.order || []).filter(pid => live.has(pid) || (r.done && r.done[pid]));
+    const mCount = mRows.reduce((t, pid) => t + (live.get(pid) || r.done[pid].q), 0);
+    const mergedHtml = mRows.length ? `<div class="sh-sec"><div class="sh-h"><h3>Already in ${esc(cartPossessive(a.id))} <small>(${items(mCount)})</small></h3></div>
+      <p class="note" style="margin:0 0 4px">From your last visit. These are part of this order.</p>
+      ${mRows.map(pid => { const p = P(pid); const d = r.done && r.done[pid]; const q = d ? d.q : live.get(pid);
+        return `<div class="sh-item ${d ? 'is-done' : ''}" data-mrow="${pid}">${cover(p, 'xs')}<div class="info"><h4>${esc(p.title)}</h4><div class="note">Qty ${q} from your last visit · ${money(p.price * q)}</div>${(r.today || {})[pid] ? `<div class="dup-note">${d ? `The ${r.today[pid]} you added today stays in this order.` : `You also added ${r.today[pid]} today, so this order has ${q + r.today[pid]}. Save for later and Remove only change the ${q} from your last visit.`}</div>` : ''}</div>${d ? `<span class="added mstat ${d.s === 'removed' ? 'removed' : ''}">${d.s === 'saved' ? 'Saved for later' : 'Removed'}</span>` : `<div class="sh-acts sh-acts-r"><button class="linkbtn" data-sheet="msave" data-pid="${pid}">Save for later</button><button class="linkbtn" data-sheet="mremove" data-pid="${pid}">Remove</button></div>`}</div>`; }).join('')}</div>` : '';
+    const hasOthers = sections.length > 0;
+    const introH = mRows.length ? 'Review your order' : 'Add items from your other carts?';
+    const introP = mRows.length
+      ? `Items you left in ${esc(cartPossessive(a.id))} last time are already in this order. Select <b>Save for later</b> or <b>Remove</b> for any you don’t need now.${hasOthers ? ' You can also add items from your other carts.' : ''}`
+      : 'These items are waiting in your other carts. Select <b>Add to this order</b> for anything you want to buy now. Anything you don’t add stays in its cart.';
     const hadFocus = root.contains(document.activeElement);
     root.innerHTML = `<button class="sheet-backdrop" data-sheet-close tabindex="-1" aria-label="Close review"></button>
       <aside class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
         <div class="sheet-head">${avatar(a)}<div><small>Ordering for</small><b id="sheetTitle">${esc(a.short)}</b></div><button class="sx" data-sheet-close aria-label="Close review">×</button></div>
         <div class="sheet-body">
-          <div class="sh-intro"><h3>Add items from your other carts?</h3><p>These items are waiting in your other carts. Select <b>Add to this order</b> for anything you want to buy now. Anything you don’t add stays in its cart.</p></div>
+          <div class="sh-intro"><h3>${introH}</h3><p>${introP}</p></div>
+          ${mergedHtml}
+          ${hasOthers && mRows.length ? '<h3 class="sh-group">From your other carts</h3>' : ''}
           ${sections.map(sx => `<div class="sh-sec"><div class="sh-h"><h3>In ${esc(cartPossessive(sx.o.id))} <small>(${items(count(sx.o.id) + sx.added.reduce((t, x) => t + x.qty, 0))})</small></h3>${sx.lines.filter(l => !(P(l.pid).churchOnly && a.type !== 'church')).length > 1 ? `<button class="linkbtn" data-sheet="addAll" data-acct="${sx.o.id}">Add all</button>` : ''}</div>
-            ${sx.added.map(x => { const p = P(x.pid); return `<div class="sh-item is-added" data-row="${sx.o.id}:${p.id}">${cover(p, 'xs')}<div class="info"><h4>${esc(p.title)}</h4><div class="note">Qty ${x.qty} · ${money(p.price * x.qty)}</div></div><span class="added">✓ Added</span></div>`; }).join('')}
+            ${sx.added.map(x => { const p = P(x.pid); return `<div class="sh-item is-added" data-row="${sx.o.id}:${p.id}">${cover(p, 'xs')}<div class="info"><h4>${esc(p.title)}</h4><div class="note">Qty ${x.qty} · ${money(p.price * x.qty)}</div></div><span class="added-wrap"><span class="added">✓ Added</span><button class="linkbtn" data-sheet="unadd" data-pid="${p.id}" data-acct="${sx.o.id}">Remove</button></span></div>`; }).join('')}
             ${sx.lines.map(l => { const p = P(l.pid); const blocked = p.churchOnly && a.type !== 'church';
               return `<div class="sh-item" data-row="${sx.o.id}:${p.id}">${cover(p, 'xs')}<div class="info"><h4>${esc(p.title)}</h4><div class="note">Qty ${l.qty} · ${money(p.price * l.qty)}</div></div>${blocked ? '<span class="note">Church/org only</span>' : `<button class="btn-cart" data-sheet="add" data-pid="${p.id}" data-acct="${sx.o.id}">${CART_PLUS}Add to this order</button>`}</div>`; }).join('')}</div>`).join('')}
-          ${!sections.length ? '<p>Nothing left to review.</p>' : ''}
+          ${!sections.length && !mRows.length ? '<p>Nothing left to review.</p>' : ''}
+          <p class="sh-saved" id="shSaved">${savedPointer()}</p>
         </div>
         <div class="sheet-foot"><div class="sum-row" style="font-size:18px"><b>Order total</b><b id="sheetTotal">${money(total)}</b></div>
           <button class="btn btn-gold" data-sheet-close style="width:100%;padding:13px;font-size:17px;margin-top:8px">Continue to checkout</button></div>
@@ -1099,6 +1167,7 @@ body.is-checkout .bar { padding: 20px 24px; }
     }
     if (d.pick) { state.pick = d.pick; return render(); }
     if ('whoContinue' in d) return continueWho();
+    if ('sheetCart' in d) { state.sheetOpen = false; record('Left checkout to view saved items'); return go('cart'); }
     if ('sheetClose' in d) { state.sheetOpen = false; record('Closed review sheet'); return render(); }
     if (d.sheet) return sheetAction(d.sheet, d.pid, d.acct);
     if (d.save) return saveLater(d.save);

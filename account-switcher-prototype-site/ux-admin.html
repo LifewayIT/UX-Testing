@@ -49,7 +49,7 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
   <h2>URL options</h2>
   <div class="card opts">
     <label><input type="checkbox" id="optBanner"> Show the task banner inside the prototype</label>
-    <label><input type="checkbox" id="optOneChurch"> Link the user to one church only (default is two)</label>
+    <label><input type="checkbox" id="optTwoChurches"> Link the user to two churches (default is one)</label>
   </div>
 
   <h2>Tasks</h2>
@@ -92,7 +92,7 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
   var base = new URL('index.html', location.href).href;
   var goalBase = new URL('complete.html', location.href).href;
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function opts() { var q = ''; if (document.getElementById('optBanner').checked) q += '&banner=1'; if (document.getElementById('optOneChurch').checked) q += '&churches=1'; return q; }
+  function opts() { var q = ''; if (document.getElementById('optBanner').checked) q += '&banner=1'; if (document.getElementById('optTwoChurches').checked) q += '&churches=2'; return q; }
   function urlRow(label, url, open) {
     return '<div class="url-row"><div class="label">' + label + '</div><div class="url"><code>' + esc(url) + '</code><button data-copy="' + esc(url) + '">Copy</button>' + (open ? '<a class="btn" href="' + esc(url) + '" target="_blank" rel="noopener">Open</a>' : '') + '</div></div>';
   }
@@ -130,7 +130,7 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
     if (e.target.id === 'clear') { try { localStorage.removeItem('lwProtoLog'); } catch (x) {} renderLog(); }
   });
   document.getElementById('optBanner').addEventListener('change', render);
-  document.getElementById('optOneChurch').addEventListener('change', render);
+  document.getElementById('optTwoChurches').addEventListener('change', render);
   render(); renderLog();
 })();
 </script>
