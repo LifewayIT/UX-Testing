@@ -21,12 +21,14 @@ h2 { font-size: 20px; margin: 28px 0 12px; }
 .card { background: var(--surface); border-radius: 14px; padding: 20px 22px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
 .opts { display: flex; flex-wrap: wrap; gap: 10px 28px; }
 .opts label { display: flex; gap: 8px; align-items: center; }
-.task { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; margin-bottom: 16px; }
+.task { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 16px; }
+.task > * { min-width: 0; }
+.url-row { grid-column: 1 / -1; }
 .task h3 { grid-column: 1 / -1; margin: 0; font-size: 18px; }
 .label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 4px; }
 .say { background: var(--surface-2); border-left: 4px solid var(--navy); border-radius: 8px; padding: 10px 12px; }
 .url { display: flex; gap: 8px; align-items: center; }
-.url code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font-size: 13px; }
+.url code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; text-overflow: ellipsis; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font-size: 13px; }
 button, .btn { font: inherit; font-size: 13px; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 7px 10px; cursor: pointer; text-decoration: none; white-space: nowrap; }
 button:hover, .btn:hover { border-color: var(--ink-2); }
 :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
@@ -92,7 +94,7 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function opts() { var q = ''; if (document.getElementById('optBanner').checked) q += '&banner=1'; if (document.getElementById('optOneChurch').checked) q += '&churches=1'; return q; }
   function urlRow(label, url, open) {
-    return '<div><div class="label">' + label + '</div><div class="url"><code>' + esc(url) + '</code><button data-copy="' + esc(url) + '">Copy</button>' + (open ? '<a class="btn" href="' + esc(url) + '" target="_blank" rel="noopener">Open</a>' : '') + '</div></div>';
+    return '<div class="url-row"><div class="label">' + label + '</div><div class="url"><code>' + esc(url) + '</code><button data-copy="' + esc(url) + '">Copy</button>' + (open ? '<a class="btn" href="' + esc(url) + '" target="_blank" rel="noopener">Open</a>' : '') + '</div></div>';
   }
   function render() {
     var o = opts();
