@@ -287,8 +287,8 @@ h1 small { font-size: 17px; font-weight: 500; color: var(--ink-2); }
 .acct-card small { display: block; color: var(--ink-2); font-size: 13px; }
 
 /* Minicart rail */
-body.has-mini main, body.has-mini nav.cats, body.has-mini .bar { margin-right: 200px; }
-body.has-mini .bar, body.has-mini nav.cats, body.has-mini main { max-width: 1320px; }
+body { transition: padding-right .25s ease; }
+body.has-mini { padding-right: 189px; }
 .mini { position: fixed; top: 0; right: 0; bottom: 0; width: 188px; background: var(--surface-2); border-left: 1px solid var(--line); z-index: 25; padding: 18px 14px; padding-top: calc(18px + env(safe-area-inset-top, 0px)); overflow-y: auto; transform: translateX(100%); transition: transform .25s ease; }
 body.has-mini .mini { transform: none; }
 .mini[hidden] { display: block; }
@@ -310,8 +310,8 @@ body.mini-collapsed .mini-tab { display: block; }
 .incart { display: flex; align-items: center; gap: 10px; margin-top: auto; }
 .incart .qbox { width: 48px; height: 38px; border: 1.5px solid var(--line); border-radius: 6px; display: grid; place-items: center; background: var(--surface); }
 .incart small { display: block; line-height: 1.2; font-size: 14px; }
-@media (max-width: 900px) { body.has-mini main, body.has-mini nav.cats, body.has-mini .bar { margin-right: 0; } .mini { display: none; } }
-@media (prefers-reduced-motion: reduce) { .mini { transition: none; } }
+@media (max-width: 900px) { body.has-mini { padding-right: 0; } .mini { display: none; } }
+@media (prefers-reduced-motion: reduce) { .mini, body { transition: none; } }
 
 /* Guest, sign in, ordering for */
 .avatar.guest { background: var(--surface-2); color: var(--ink-2); border: 1.5px solid var(--line); }
