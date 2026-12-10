@@ -1,0 +1,26 @@
+/* Cornerstone text styles (Figma text styles → classes). */
+.t-display-s-strong { font: var(--font-weight-semibold) var(--ds-s-size)/var(--ds-s-line-height) var(--font-body); }
+.t-headline-m-strong { font: var(--font-weight-semibold) var(--h-m-size)/var(--h-m-line-height) var(--font-body); }
+.t-headline-s-strong { font: var(--font-weight-semibold) var(--h-s-size)/var(--h-s-line-height) var(--font-body); }
+.t-title-l-heavy { font: var(--font-weight-bold) var(--t-l-size)/var(--t-l-line-height) var(--font-body); }
+.t-title-m-heavy { font: var(--font-weight-bold) var(--t-m-size)/var(--t-m-line-height) var(--font-body); }
+.t-title-s-heavy { font: var(--font-weight-bold) var(--t-s-size)/var(--t-s-line-height) var(--font-body); }
+.t-body-l { font: var(--font-weight-medium) var(--b-l-size)/var(--b-l-line-height) var(--font-body); }
+.t-body-l-heavy { font: var(--font-weight-bold) var(--b-l-size)/var(--b-l-line-height) var(--font-body); }
+.t-body-m { font: var(--font-weight-medium) var(--b-m-size)/var(--b-m-line-height) var(--font-body); }
+.t-body-m-heavy { font: var(--font-weight-bold) var(--b-m-size)/var(--b-m-line-height) var(--font-body); }
+.t-body-s { font: var(--font-weight-medium) var(--b-s-size)/var(--b-s-line-height) var(--font-body); }
+.t-body-s-heavy { font: var(--font-weight-bold) var(--b-s-size)/var(--b-s-line-height) var(--font-body); }
+.t-label-l-heavy { font: var(--font-weight-bold) var(--l-l-size)/var(--l-l-line-height) var(--font-label); }
+.t-label-m { font: var(--font-weight-regular) var(--l-m-size)/var(--l-m-line-height) var(--font-label); }
+.t-label-m-heavy { font: var(--font-weight-bold) var(--l-m-size)/var(--l-m-line-height) var(--font-label); }
+.t-label-s-heavy { font: var(--font-weight-bold) var(--l-s-size)/var(--l-s-line-height) var(--font-label); }
+.t-detail-m { font: var(--font-weight-medium) var(--d-m-size)/var(--d-m-line-height) var(--font-body); }
+.t-detail-m-strong { font: var(--font-weight-semibold) var(--d-m-size)/var(--d-m-line-height) var(--font-body); }
+.t-detail-s { font: var(--font-weight-medium) var(--d-s-size)/var(--d-s-line-height) var(--font-body); }
+.t-detail-s-strong { font: var(--font-weight-semibold) var(--d-s-size)/var(--d-s-line-height) var(--font-body); }
+.t-detail-xs { font: var(--font-weight-medium) var(--d-xs-size)/var(--d-xs-line-height) var(--font-body); }
+.t-detail-xs-strong { font: var(--font-weight-semibold) var(--d-xs-size)/var(--d-xs-line-height) var(--font-body); }
+.t-headline-l-strong { font: var(--font-weight-semibold) var(--h-l-size)/var(--h-l-line-height) var(--font-body); }
+.t-title-m { font: var(--font-weight-medium) var(--t-m-size)/var(--t-m-line-height) var(--font-body); }
+.t-label-s { font: var(--font-weight-regular) var(--l-s-size)/var(--l-s-line-height) var(--font-label); }
