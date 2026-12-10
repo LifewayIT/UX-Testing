@@ -1042,3 +1042,8 @@ button.strip-ring:hover { background: var(--surface-section); }
 @media (hover: none) { .dock-controls { opacity: 1; } }
 /* "Still playing" banner now sits below the PDF toolbar */
 .pdf-bar + .still-playing { margin: 10px 12px 0; }
+
+/* Round 9: tooltips render in a floating layer above all panes (see tooltips() in app.js) */
+[data-tip]::after { display: none !important; }
+#tip-layer { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #2b2b2c; color: #fff; font-size: 12px; font-weight: 500; line-height: 1; padding: 7px 9px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.18); opacity: 0; transition: opacity 120ms ease; }
+#tip-layer.show { opacity: 1; }

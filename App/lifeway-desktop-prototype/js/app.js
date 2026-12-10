@@ -1995,6 +1995,58 @@
   // Refit PDF pages once the pane finishes animating to a new width
   $('#pane').addEventListener('transitionend', (e) => { if (e.propertyName === 'width') { fitPdf('pane'); fitPdf('main'); positionMini(); } });
 
+  /* ---------- Tooltips: one floating layer above everything (never clipped by the pane) ---------- */
+  (function tooltips() {
+    const tip = document.createElement('div');
+    tip.id = 'tip-layer';
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    let target = null, timer = null;
+    const hide = () => { clearTimeout(timer); target = null; tip.classList.remove('show'); };
+    function place(el) {
+      const text = el.dataset.tip;
+      if (!text || !document.body.contains(el)) return hide();
+      tip.textContent = text;
+      const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 8, pad = 8;
+      let pos = el.dataset.tipPos || 'bottom', x, y;
+      const calc = () => {
+        if (pos === 'left') { x = r.left - w - gap; y = r.top + r.height / 2 - h / 2; }
+        else if (pos === 'top') { x = r.left + r.width / 2 - w / 2; y = r.top - h - gap; }
+        else if (pos === 'bottom-end') { x = r.right - w; y = r.bottom + gap; }
+        else if (pos === 'bottom-start') { x = r.left; y = r.bottom + gap; }
+        else { x = r.left + r.width / 2 - w / 2; y = r.bottom + gap; }
+      };
+      calc();
+      if (pos === 'left' && x < pad) { pos = 'bottom'; calc(); }
+      if (pos === 'top' && y < pad) { pos = 'bottom'; calc(); }
+      if (y + h > window.innerHeight - pad) y = r.top - h - gap;
+      x = Math.max(pad, Math.min(window.innerWidth - w - pad, x));
+      y = Math.max(pad, y);
+      tip.style.left = x + 'px';
+      tip.style.top = y + 'px';
+      tip.classList.add('show');
+    }
+    function arm(el, delay) {
+      if (el === target) return;
+      hide();
+      target = el;
+      timer = setTimeout(() => place(el), delay);
+    }
+    document.addEventListener('mouseover', (e) => {
+      const el = e.target.closest('[data-tip]');
+      if (el) arm(el, 350); else if (target) hide();
+    });
+    document.addEventListener('mouseout', (e) => {
+      if (!target) return;
+      const to = e.relatedTarget;
+      if (!to || !to.closest || to.closest('[data-tip]') !== target) hide();
+    });
+    document.addEventListener('focusin', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && el.matches(':focus-visible')) arm(el, 0); });
+    document.addEventListener('focusout', hide);
+    ['mousedown', 'keydown', 'wheel'].forEach((ev) => document.addEventListener(ev, hide, { passive: true, capture: true }));
+    window.addEventListener('resize', hide);
+  })();
+
   /* ---------- Init ---------- */
   const wantPlaying = params.get('playing') === '1';
   const wantDocked = params.get('docked') === '1';
