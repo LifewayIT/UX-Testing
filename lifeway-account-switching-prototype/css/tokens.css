@@ -1,0 +1,157 @@
+/* =========================================================================
+   Cornerstone design tokens, generated from the Figma variables used in the
+   Header prototype (file MBpLkRq5x3QpKV6Lkk5iRq, Option 2 / Revised flow).
+   Names are the Figma variable names. Values are the resolved
+   Light / Desktop / Web / Comfortable modes.
+   ========================================================================= */
+:root {
+  /* Font Family */
+  --font-label: "sofia-pro", "Sofia Pro", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "sofia-pro", "Sofia Pro", "Helvetica Neue", Arial, sans-serif;
+  /* Font Weight & Style (Sofia Pro faces) */
+  --font-weight-regular: 400;   /* 400 Regular */
+  --font-weight-medium: 500;    /* 500 Medium */
+  --font-weight-semibold: 600;  /* 700 Semi Bold (Strong) */
+  --font-weight-bold: 700;      /* 800 Bold (Heavy) */
+
+  /* Typography */
+  --ds-s-size: 40px;  --ds-s-line-height: 56px;
+  --h-l-size: 28px;   --h-l-line-height: 36px;
+  --h-m-size: 24px;   --h-m-line-height: 32px;
+  --h-s-size: 20px;   --h-s-line-height: 28px;
+  --t-l-size: 24px;   --t-l-line-height: 28px;
+  --t-m-size: 20px;   --t-m-line-height: 24px;
+  --t-s-size: 16px;   --t-s-line-height: 20px;
+  --b-l-size: 18px;   --b-l-line-height: 26px;
+  --b-m-size: 16px;   --b-m-line-height: 24px;
+  --b-s-size: 14px;   --b-s-line-height: 22px;
+  --l-l-size: 16px;   --l-l-line-height: 20px;
+  --l-m-size: 14px;   --l-m-line-height: 18px;
+  --l-s-size: 12px;   --l-s-line-height: 16px;
+  --d-m-size: 14px;   --d-m-line-height: 20px;
+  --d-s-size: 12px;   --d-s-line-height: 18px;
+  --d-xs-size: 10px;  --d-xs-line-height: 14px;
+
+  /* Semantic / Content */
+  --content-primary: #414042;
+  --content-secondary: #808080;
+  --content-subtle: #bfbfbf;
+  --content-status-success: #226826;
+  --content-status-error: #8a0e20;
+  --content-status-info: #0162a3;
+  --content-fixed-light: #ffffff;
+  --content-brand-primary: #fdb528;
+  /* Semantic / Interaction */
+  --interaction-link-default: #0076c0;
+  --interaction-state-disabled-subtle: #fafafa;
+  --interaction-focus: #0162a3;
+  /* Semantic / Fill */
+  --fill-brand-primary: #fdb528;
+  --fill-brand-gray: #414042;
+  --fill-bg-inverse: #262626;
+  --fill-status-default: #efefef;
+  --fill-status-info-strong: #0076c0;
+  --fill-neutral-0: #ffffff;
+  --fill-neutral-4: #efefef;
+  /* Semantic / Border */
+  --border-neutral-medium: #c8c8c8;
+  --border-fixed-light: #efefef;
+  /* Semantic / Surface */
+  --surface-raised-bg: #ffffff;
+  --surface-raised-radius: 12px;
+  --surface-sunken-bg: #f7f7f7;
+  --surface-sunken-border-color: #dcdcdc;
+  --surface-sunken-border-width: 1px;
+  --surface-sunken-radius: 12px;
+  /* Semantic / Surface / Elevation (effect styles) */
+  --surface-raised-shadow: 0 1px 4px 0 rgba(0,0,0,0.10), 0 2px 10px 0 rgba(0,0,0,0.15); /* Contact + Medium */
+  --surface-overlay-shadow: 0 1px 4px 0 rgba(0,0,0,0.10), 0 3px 15px 0 rgba(0,0,0,0.20); /* Contact + Overlay */
+  --comp-raised-strong: 0 2px 10px 0 rgba(0,0,0,0.15);
+  /* Semantic / Radius */
+  --rounded-semantic-container: 12px;
+
+  /* Semantic / Gaps */
+  --gap-none: 0px;
+  --stack-gap-xs: 4px;  --stack-gap-sm: 8px;  --stack-gap-md: 12px; --stack-gap-lg: 16px;
+  --group-gap-sm: 12px; --group-gap-md: 16px; --group-gap-lg: 24px;
+  --grid-gap-sm: 16px;  --grid-gap-md: 24px;
+  --inline-gap-xs: 4px; --inline-gap-sm: 6px; --inline-gap-md: 8px; --inline-gap-lg: 12px; --inline-gap-xl: 16px; --inline-gap-2xl: 20px;
+  --gap-8: 32px;
+  --section-gap-lg: 32px;
+  --grid-gap-lg: 32px;        /* Layout/Spacing/Gaps/Universal/gap-8 */
+  /* Semantic / Padding */
+  --padding-semantic-inline: 12px;
+  --padding-semantic-comfortable: 16px;
+  --padding-semantic-relaxed: 24px;
+  --padding-lwa-container-relaxed: 24px;
+  --padding-mlc-container-relaxed: 24px;
+
+  /* Header */
+  --header-margins: 64px;
+  --header-space-between: 24px;
+
+  /* Component / Breadcrumb */
+  --breadcrumb-group-gap: 16px; --breadcrumb-inline-gap: 8px;
+  --breadcrumb-link: #0076c0; --breadcrumb-text: #414042; --breadcrumb-arrow: #414042;
+  /* Component / Avatar */
+  --avatar-size-lg: 40px; --avatar-size-xl: 48px; --avatar-radius: 999px;
+  --avatar-bg: #ffffff; --avatar-content: #414042;
+  /* Component / Button */
+  --btn-md-padding-x: 16px; --btn-md-padding-y: 8px;
+  --btn-sm-padding-x: 8px;  --btn-sm-padding-y: 4px;
+  --btn-radius-full: 999px;
+  --btn-primary-bg-default: #fdb528; --btn-primary-content: #414042;
+  --btn-primary-bg-disabled: #fafafa; --btn-primary-content-disabled: #dcdcdc;
+  --btn-secondary-bg-default: transparent; --btn-secondary-border: #414042; --btn-secondary-content: #414042;
+  --btn-secondary-border-width: 2px;
+  /* Component / Chip */
+  --chip-md-padding-x: 16px; --chip-md-padding-y: 8px; --chip-radius-full: 999px;
+  --chip-solid-bg-default: #f7f7f7; --chip-solid-border-default: #dcdcdc; --chip-solid-content: #414042; --chip-solid-border-width: 1px;
+  /* Component / Controls, Text Field, Dropdown */
+  --control-field-md-padding-x: 12px; --control-field-md-padding-y: 8px;
+  --control-radius: 6px; --control-radius-full: 999px; --control-border-width: 1px;
+  --text-field-bg: #ffffff; --text-field-border-default: #808080; --text-field-content: #414042; --text-field-content-placeholder: #bfbfbf;
+  --dropdown-field-border-default: #808080; --dropdown-field-content: #414042;
+  /* Component / Data Table */
+  --data-table-header-bg: #f3f3f3; --data-table-radius: 6px;
+  --data-table-item-bg: #ffffff; --data-table-item-border: #f3f3f3; --data-table-border-width: 2px;
+  --data-table-header-padding-x: 16px; --data-table-item-padding-x-vp-wide: 16px;
+  /* Component / Progress Bar */
+  --progress-sm-track-size: 4px; --progress-bar-radius: 999px; --progress-bar-track: #efefef; --progress-bar-indicator-info: #0076c0;
+  /* Component / Badge */
+  --badge-sm-padding-x: 4px; --badge-sm-padding-y: 2px; --badge-sm-gap: 4px; --badge-radius-full: 999px;
+  --badge-filled-bg-neutral: #e5e5e5; --badge-filled-content-neutral: #414042;
+  --badge-filled-bg-success: #2a8732; --badge-filled-content-success: #ffffff;
+  --badge-filled-bg-error: #cc1520;   --badge-filled-content-error: #ffffff;
+  /* Component / Card */
+  --card-sm-padding-x: 16px; --card-sm-padding-y: 16px; --card-sm-group-gap: 12px; --card-raised-radius: 12px;
+  --card-sunken-bg: #f7f7f7; --card-sunken-border: #dcdcdc; --card-sunken-border-width: 1px;
+  /* Component / Selection Tile */
+  --tile-sm-padding-x: 8px; --tile-sm-padding-y: 8px; --tile-sm-radius: 4px; --tile-border-width: 2px;
+  --tile-border: #dcdcdc; --tile-border-selected: #fdb528;
+  /* Component / Banner */
+  --notification-md-padding-x: 16px; --notification-md-padding-y: 12px; --notification-md-group-gap: 12px; --banner-radius: 12px;
+  --banner-info-subtle-bg: #b9e3fe; --banner-subtle-info-content: #0162a3;
+  /* Component / Pagination */
+  --pagination-number-container-gap: 4px; --pagination-radius: 6px; --pagination-container-bg: #ffffff; --pagination-content-link: #0076c0;
+  --pagination-arrow-padding-x: 12px; --pagination-arrow-padding-y: 8px;
+  /* Component / Divider */
+  --divider-thickness-sm: 1px;
+  /* Content Tokens */
+  --footer-copyright: "© 2001–2026 Lifeway Christian Resources";
+  /* Component / Blanket (Opacity=30% over fill-bg-inverse) */
+  --blanket-opacity: 0.3;
+
+  /* Prototype-only: values hard-coded in the Figma frames (not variables) */
+  --proto-pill-border: #e0e0e0;
+  --proto-pill-border-hover: #0076c0;
+  --proto-eyebrow: #999999;
+  --proto-meta: #6b6b6b;
+  --proto-tile-border: #dcdcdc;
+  --proto-card-sunken: #f5f4f5;
+  --proto-avatar-user: #0076c0;
+  --proto-avatar-church: #4d7b6a;
+  --proto-nav-icon: #476692;
+  --proto-cart: #818181;
+  --proto-search-placeholder: #999999;
+}
