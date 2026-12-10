@@ -80,6 +80,7 @@
     <tr><td>t</td><td>mm:ss or seconds</td><td>Optional. Time already watched in the current session.</td></tr>
     <tr><td>playing</td><td>1</td><td>The video is playing when the page loads (with view=player, or with docked=1).</td></tr>
     <tr><td>docked</td><td>1</td><td>The video starts docked at the top of the pane. Use with view=workbook. If pane=closed, it shows as the floating mini-player.</td></tr>
+    <tr><td>theater</td><td>1</td><td>With view=player: theater mode. The pane and icon strip step aside; the Study panel opens over the video (button in the controls, or press S). Also works in full screen.</td></tr>
     <tr><td>pdf</td><td>leader-guide · viewer-guide · devotional · memory-verse-cards · discussion-slides</td><td>Opens that study file in the pane at Wide (480 in small windows). Its back arrow returns to the tab and width from the URL.</td></tr>
   </table>
 
@@ -102,6 +103,7 @@
     ['Video docked + Leader guide open',           { view: 'workbook', pane: 'open', tab: 'resources', width: 'medium', session: 4, page: 59, playing: 1, docked: 1, pdf: 'leader-guide' }],
     ['Video 10 seconds from the end',              { view: 'player', pane: 'open', tab: 'sessions', width: 'medium', session: 4, t: '42:00', playing: 1 }],
     ['Pane at Compact (280)',                      { view: 'player', pane: 'open', tab: 'sessions', width: 'compact', session: 4 }],
+    ['Theater mode (press S or use Study panel)',  { view: 'player', pane: 'open', tab: 'sessions', width: 'medium', session: 4, theater: 1 }],
     ['Pane at Wide (640)',                         { view: 'player', pane: 'open', tab: 'sessions', width: 'wide', session: 4 }]
   ];
   const url = (p) => APP + '?' + new URLSearchParams(p).toString();

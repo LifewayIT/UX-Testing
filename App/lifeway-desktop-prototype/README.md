@@ -27,7 +27,7 @@ setup/index.html  researcher starting-state links + link builder
 
 ## URL parameters
 `item` (study|event|ebook) · `view` (detail|player|workbook|reader) · `pane` (open|closed) · `tab` (sessions|contents|notebook|resources) ·
-`width` (compact|medium|wide, `normal` = medium, or an exact px value 280–720) · `session` (1–8 study, 1–11 event) · optional `t` (mm:ss watched) · optional `page` (eBook or workbook page) · `playing=1` · `docked=1` · `pdf` (leader-guide, viewer-guide, devotional, memory-verse-cards, discussion-slides)
+`width` (compact|medium|wide, `normal` = medium, or an exact px value 280–720) · `session` (1–8 study, 1–11 event) · optional `t` (mm:ss watched) · optional `page` (eBook or workbook page) · `playing=1` · `docked=1` · `theater=1` · `pdf` (leader-guide, viewer-guide, devotional, memory-verse-cards, discussion-slides)
 
 Researcher shortcut: **Shift+E** skips the video to 5 seconds before the end (Up next card).
 

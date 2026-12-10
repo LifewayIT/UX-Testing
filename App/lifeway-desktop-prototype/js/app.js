@@ -84,7 +84,11 @@
     dockBar: false,        // docked video collapsed to a slim bar
     dockBarAuto: false,    // bar was collapsed automatically by a PDF
     mini: null,            // { x, y } custom position of the floating mini-player
-    backTo: null,          // { page } — player back arrow returns to the workbook
+    backTo: null,          // (legacy) superseded by history
+    history: [],           // main-view locations for the breadcrumb back arrow
+    loc: null, navBack: false,
+    theater: params.get('theater') === '1',
+    overlay: { open: false, tab: 'sessions' }, // Study panel over the video (theater + full screen)
     upNext: null,          // { n, left }
     wbPage: null,
     page: ITEMS.ebook.defaultPage,
@@ -187,6 +191,7 @@
     }
     if (state.playing) p.set('playing', '1');
     if (state.docked) p.set('docked', '1');
+    if (state.theater && state.view === 'player') p.set('theater', '1');
     if (state.pdf && state.pdf.id) p.set('pdf', state.pdf.id);
     try { history.replaceState(null, '', `${location.pathname}?${p.toString()}`); } catch (_) { /* sandboxed preview */ }
   }
@@ -232,7 +237,7 @@
     return `
       <div class="detail">
         <header class="player-head detail-head">
-          <button type="button" class="icon-btn sm" data-action="library" aria-label="Back to My Library">${I.back}</button>
+          ${backBtn()}
           <nav class="crumbs" aria-label="Breadcrumb">
             <button type="button" class="crumb-link" data-action="library">My Library</button>
             <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${it.title}</span>
@@ -317,22 +322,24 @@
     const crumb = clip ? clip.title : `Session ${c.n} of ${T}`;
     const title = clip ? clip.title : `Session ${c.n} · ${c.title}`;
     const meta = clip ? `${it.title} · ${clip.context} · ${clip.sub}` : `${it.title} · ${c.speaker || it.leadPerson} · ${c.min} min`;
-    const backLabel = state.backTo ? `Back to Workbook · p. ${state.backTo.page}` : `Back to ${it.title}`;
     const ec = state.ended ? endcardHTML() : '';
     return `
       <div class="player-view">
         <header class="player-head">
-          <button type="button" class="icon-btn sm" data-action="back" aria-label="${backLabel}" data-tip="${backLabel}" data-tip-pos="bottom-start">${I.back}</button>
+          ${backBtn()}
           <nav class="crumbs" aria-label="Breadcrumb">
             <button type="button" class="crumb-link" data-action="back-detail">${it.title}</button>
             <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${crumb}</span>
           </nav>
+          <span class="spacer"></span>
+          <button type="button" class="link-btn theater-btn" data-action="theater" aria-pressed="${state.theater}">${state.theater ? 'Exit theater' : 'Theater mode'}${I.external}</button>
         </header>
         <div class="video ${state.playing ? 'is-playing' : ''}" id="video" data-action="toggle-play" aria-label="Video player">
           <div class="video-bg"></div>
           <div class="video-caption" ${state.cc ? '' : 'hidden'}>[Placeholder captions]</div>
           <button type="button" class="center-btn" data-action="toggle-play" data-bind="play-btn" aria-label="${state.playing ? 'Pause' : 'Play'}">${state.playing ? I.pause : I.play}</button>
           <div class="endcard" data-bind="endcard" ${ec ? '' : 'hidden'} data-action="noop">${ec}</div>
+          <div class="study-overlay" role="dialog" aria-label="Study panel" ${state.overlay.open ? '' : 'hidden'} data-action="noop">${renderOverlay()}</div>
           <div class="controls" data-action="noop">
             <div class="scrub" id="scrub" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="${media.secs}" aria-valuenow="${Math.floor(media.obj.watched)}" aria-valuetext="${fmt(media.obj.watched)} of ${fmt(media.secs)}">
               <div class="scrub-track"><div class="scrub-fill" data-bind="fill" style="width:${pct}%"></div></div>
@@ -342,6 +349,7 @@
               <button type="button" class="ctrl-btn" data-action="toggle-play" data-bind="play-btn" aria-label="${state.playing ? 'Pause' : 'Play'}">${state.playing ? I.pause : I.play}</button>
               <span class="time" data-bind="time">${fmt(media.obj.watched)} / ${fmt(media.secs)}</span>
               <span class="spacer"></span>
+              <button type="button" class="sp-chip ${state.overlay.open ? 'is-on' : ''}" data-action="study-panel" aria-expanded="${state.overlay.open}" aria-label="Study panel (S)">${I.sizeNormal}<span>Study panel</span></button>
               <button type="button" class="ctrl-btn text" data-action="speed" aria-label="Playback speed">${speedLabel()}</button>
               <button type="button" class="ctrl-btn" data-action="cast" aria-label="Cast to a device" data-tip="Cast" data-tip-pos="top">${I.cast}</button>
               <button type="button" class="ctrl-btn text ${state.cc ? 'is-on' : ''}" data-action="cc" aria-pressed="${state.cc}" aria-label="Closed captions">CC</button>
@@ -380,7 +388,7 @@
     return `
       <div class="player-view doc-view">
         <header class="player-head">
-          <button type="button" class="icon-btn sm" data-action="back-detail" aria-label="Back to ${it.title}">${I.back}</button>
+          ${backBtn()}
           <nav class="crumbs" aria-label="Breadcrumb">
             <button type="button" class="crumb-link" data-action="back-detail">${it.title}</button>
             <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${it.book.title}</span>
@@ -419,7 +427,7 @@
     return `
       <div class="player-view doc-view">
         <header class="player-head">
-          <button type="button" class="icon-btn sm" data-action="library" aria-label="Back to My Library">${I.back}</button>
+          ${backBtn()}
           <nav class="crumbs" aria-label="Breadcrumb">
             <button type="button" class="crumb-link" data-action="library">My Library</button>
             <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${it.title}</span>
@@ -445,6 +453,92 @@
       </div>`;
   }
 
+  /* ---------- Main-view history (breadcrumb back arrow) ---------- */
+  function locSnapshot() {
+    const it = IT(), v = state.view, s = { item: state.item, view: v };
+    if (v === 'player') { s.n = it.current; s.label = state.clip ? state.clip.title : `Session ${it.current} video`; }
+    else if (v === 'workbook') { s.wbPage = state.wbPage || continuePage().page; s.label = `Workbook · p. ${s.wbPage}`; }
+    else if (v === 'reader') { s.page = state.page; s.label = `${ITEMS.ebook.title} · p. ${state.page}`; }
+    else if (v === 'pdf' && state.mainPdf) { s.pdf = state.mainPdf; s.label = state.mainPdf.title; }
+    else { s.view = 'detail'; s.label = it.title; }
+    s.key = [s.item, s.view, s.pdf ? s.pdf.title : ''].join('|');
+    return s;
+  }
+  function trackLocation() {
+    const now = locSnapshot();
+    if (!state.navBack && state.loc && state.loc.key !== now.key) {
+      state.history.push(state.loc);
+      if (state.history.length > 30) state.history.shift();
+    }
+    state.loc = now;
+  }
+  function backLabel() {
+    const e = state.history[state.history.length - 1];
+    if (e) return `Back to ${e.label}`;
+    return state.view === 'detail' || isBook() ? 'Back to My Library' : `Back to ${IT().title}`;
+  }
+  const backBtn = () => `<button type="button" class="icon-btn sm" data-action="nav-back" aria-label="${esc(backLabel())}" data-tip="${esc(backLabel())}" data-tip-pos="bottom-start">${I.back}</button>`;
+  function navBack() {
+    let e = state.history.pop();
+    if (!e) {
+      if (state.view === 'detail' || isBook()) return toast('My Library isn’t part of this prototype');
+      e = { item: state.item, view: 'detail' };
+    }
+    state.navBack = true;
+    try {
+      if (e.item !== state.item) {
+        closePdf(true);
+        if (ITEMS[e.item].kind !== 'ebook' && !(state.docked && state.mediaItem === e.item)) stopVideo();
+        state.item = e.item; ensureTab(); renderNav(); buildChrome();
+      }
+      state.focus = null;
+      if (e.view === 'workbook') return openWorkbook(e.wbPage);
+      if (e.view === 'reader') return openReader(e.page);
+      if (e.view === 'pdf') { if (state.view === 'player') leavePlayerForBook(); state.mainPdf = e.pdf; return goView('pdf'); }
+      if (e.view === 'player') {
+        if (state.docked && state.mediaItem === state.item) return expandDocked();
+        return openSession(e.n, false);
+      }
+      stopVideo();
+      return goView('detail');
+    } finally { state.navBack = false; }
+  }
+
+  /* ---------- Theater mode + Study panel overlay ---------- */
+  function applyTheater() {
+    if (state.view !== 'player') { state.theater = false; state.overlay.open = false; }
+    $('.app').classList.toggle('is-theater', state.theater && state.view === 'player');
+  }
+  function renderOverlay() {
+    const it = IT(), t = state.overlay.tab;
+    const tabs = [['sessions', isBook() ? 'Contents' : 'Sessions'], ...(it.hasNotebook ? [['notebook', 'Notebook']] : []), ...(it.resources ? [['resources', 'Resources']] : [])];
+    let body = '';
+    if (t === 'sessions') {
+      body = it.sessions.map((s) => {
+        const isCur = s.n === it.current;
+        const sub = isCur ? (rowSub(s) || `${s.min} min`) : `${s.time ? `${s.time} · ` : ''}${s.min} min`;
+        return `<button type="button" class="ov-row ${isCur ? 'is-cur' : ''}" data-action="play-session" data-n="${s.n}"><span class="thumb" style="background:${s.thumb}"></span><span class="ov-text"><b>${s.title}</b><small>${sub}</small></span>${s.done ? `<span class="ov-check">${I.checkSm}</span>` : ''}</button>`;
+      }).join('');
+    } else if (t === 'notebook') {
+      body = it.notebook.map((e) => `<div class="ov-card"><span class="ov-type">${TYPE_META[e.type].label}</span>
+        ${e.type === 'highlight' ? `<p class="serif">“${esc(e.text)}”</p>` : e.type === 'response' ? `<small class="ov-q">${esc(e.question)}</small><p>${esc(e.text)}</p>` : `<p>${esc(e.text)}</p>`}
+        <button type="button" class="ov-src" data-action="nb-src" data-id="${e.id}">${esc(srcLabel(e))}</button></div>`).join('') || '<p class="ov-empty">No notes yet.</p>';
+    } else {
+      const c = cur(), R = it.resources;
+      const sess = c.contents.map((x, i) => x.kind === 'reading' ? '' : `<div class="ov-res"><span class="ov-text"><b>${x.title}</b><small>${x.sub} · ${x.meta}</small></span><button type="button" class="ov-act" data-action="${x.kind === 'extra' ? 'play-clip' : 'open-file'}" data-n="${c.n}" data-i="${i}">${x.kind === 'extra' ? 'Watch' : 'Open'}</button></div>`).join('');
+      const files = (R.files || []).slice(0, 4).map((f, i) => `<div class="ov-res"><span class="ov-text"><b>${f.title}</b><small>${f.meta}</small></span><button type="button" class="ov-act" data-action="res-open" data-src="file" data-i="${i}">Open</button></div>`).join('');
+      body = `${sess ? `<div class="ov-head">Session ${c.n}</div>${sess}` : ''}${files ? `<div class="ov-head">${it.id === 'event' ? 'Event files' : 'Study files'}</div>${files}` : ''}`;
+    }
+    return `<div class="ov-tabs">${tabs.map(([k, l]) => `<button type="button" class="${k === t ? 'is-on' : ''}" data-action="ov-tab" data-tab="${k}">${l}</button>`).join('')}
+      <button type="button" class="ov-close" data-action="study-panel" aria-label="Close study panel">${I.close}</button></div><div class="ov-body">${body}</div>`;
+  }
+  function toggleOverlay(open) {
+    state.overlay.open = open == null ? !state.overlay.open : open;
+    const ov = $('.study-overlay');
+    if (ov) { ov.innerHTML = renderOverlay(); ov.hidden = !state.overlay.open; }
+    $$('[data-action="study-panel"].sp-chip').forEach((b) => { b.classList.toggle('is-on', state.overlay.open); b.setAttribute('aria-expanded', String(state.overlay.open)); });
+  }
+
   function renderMain() {
     const main = $('#main');
     const v = state.view;
@@ -452,6 +546,8 @@
     main.scrollTop = 0;
     if (v === 'player') bindScrub();
     if (v === 'pdf') bindPdfScroll('main');
+    trackLocation();
+    applyTheater();
     const f = $('.is-focus', main);
     if (f) requestAnimationFrame(() => f.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   }
@@ -1254,11 +1350,10 @@
   /* PDF moved to the main view ("Open in main view") */
   function renderMainPdf() {
     const it = IT(), p = state.mainPdf, back = state.mainPdfBack || { view: 'detail' };
-    const backLabel = back.view === 'workbook' ? `Back to Workbook · p. ${back.wbPage}` : back.view === 'player' ? 'Back to video' : `Back to ${it.title}`;
     return `
       <div class="player-view pdf-main">
         <header class="player-head">
-          <button type="button" class="icon-btn sm" data-action="main-pdf-back" aria-label="${backLabel}" data-tip="${backLabel}" data-tip-pos="bottom-start">${I.back}</button>
+          ${backBtn()}
           <nav class="crumbs" aria-label="Breadcrumb">
             <button type="button" class="crumb-link" data-action="back-detail">${it.title}</button>
             <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${esc(p.title)}</span>
@@ -1499,6 +1594,7 @@
     if (!silent) { $('#pane').classList.remove('no-anim'); renderPaneBody(); updateChrome(); syncURL(); }
   }
   function openPdf(doc, context) {
+    if (state.theater) { state.theater = false; state.overlay.open = false; if (document.fullscreenElement) document.exitFullscreen(); renderMain(); }
     if (!state.pdfPrev) state.pdfPrev = { tab: state.tab, w: state.paneW };
     state.pdf = { id: doc.id || null, title: doc.title, sub: context, pages: doc.pages || 1, zoom: 100 };
     $('#pane').classList.remove('no-anim');
@@ -1668,6 +1764,14 @@
         if (state.backTo) { const p = state.backTo.page; state.backTo = null; return openWorkbook(p); }
         return backToDetail();
       case 'back-detail': return backToDetail();
+      case 'nav-back': return navBack();
+      case 'theater':
+        state.theater = !state.theater;
+        if (!state.theater) state.overlay.open = false;
+        renderMain(); updateChrome(); syncURL();
+        return;
+      case 'study-panel': return toggleOverlay();
+      case 'ov-tab': state.overlay.tab = el.dataset.tab; return toggleOverlay(true);
       case 'library': return toast('My Library isn’t part of this prototype');
       case 'redeem': return toast('Redeem code isn’t part of this prototype');
       case 'resume': state.backTo = null; return openSession(doneCount() === TOTAL() ? 1 : it.current, true);
@@ -1693,12 +1797,13 @@
         $('#pane').classList.remove('no-anim');
         return goView('pdf');
       }
-      case 'pdf-to-pane': { // "Move to side panel"
-        const doc = state.mainPdf, back = state.mainPdfBack;
-        restoreFromMainPdf(back);
+      case 'pdf-to-pane': { // "Move to side panel": main view goes back to where it was
+        const doc = state.mainPdf;
+        navBack();
+        state.mainPdf = null;
         return openPdf(doc, doc.sub);
       }
-      case 'main-pdf-back': return restoreFromMainPdf(state.mainPdfBack);
+      case 'main-pdf-back': return navBack();
       case 'pdf-close': return closePdf();
       case 'pdf-zoom': {
         const scope = el.dataset.scope, doc = pdfDoc(scope);
@@ -1863,6 +1968,8 @@
       if (!state.playing && !state.ended) setPlaying(true);
       return;
     }
+    if ((e.key === 's' || e.key === 'S') && !e.metaKey && !e.ctrlKey && !e.shiftKey && !typing && state.view === 'player' && (state.theater || document.fullscreenElement)) { e.preventDefault(); return toggleOverlay(); }
+    if (e.key === 'Escape' && state.overlay.open && !document.fullscreenElement) { toggleOverlay(false); return; }
     if (e.key === 'Escape') {
       if (closeMenus()) return;
       if (NB().editing) { const x = findEntry(NB().editing); if (x) nbCancel(x); return; }
