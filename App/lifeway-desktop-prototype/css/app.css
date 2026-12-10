@@ -1034,3 +1034,11 @@ button.strip-ring:hover { background: var(--surface-section); }
 .ov-res:hover { background: rgba(255,255,255,.06); }
 .ov-act { font-size: 12px; font-weight: 700; color: var(--brand); flex: 0 0 auto; }
 .ov-empty { font-size: 12.5px; color: rgba(255,255,255,.6); padding: 12px; }
+
+/* Round 8 */
+/* Docked video: back / play-pause / forward appear only on hover */
+.dock-controls, .dock-video.is-playing .dock-controls { opacity: 0; }
+.dock-video:hover .dock-controls, .dock-video .dock-controls:focus-within { opacity: 1; }
+@media (hover: none) { .dock-controls { opacity: 1; } }
+/* "Still playing" banner now sits below the PDF toolbar */
+.pdf-bar + .still-playing { margin: 10px 12px 0; }

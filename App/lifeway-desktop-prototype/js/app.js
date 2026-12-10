@@ -472,9 +472,19 @@
     }
     state.loc = now;
   }
+  function locLabel(e) {
+    if (e.view === 'pdf' && e.pdf) return `${e.pdf.title} · p. ${e.pdf.page || 1}`;
+    if (e.view === 'workbook') return `${ITEMS.study.book.title} · p. ${e.wbPage}`;
+    if (e.view === 'reader') return `${ITEMS.ebook.title} · p. ${e.page}`;
+    return e.label;
+  }
+  function refreshBackBtn() {
+    const label = backLabel();
+    $$('#main [data-action="nav-back"]').forEach((b) => { b.setAttribute('aria-label', label); b.dataset.tip = label; });
+  }
   function backLabel() {
     const e = state.history[state.history.length - 1];
-    if (e) return `Back to ${e.label}`;
+    if (e) return `Back to ${locLabel(e)}`;
     return state.view === 'detail' || isBook() ? 'Back to My Library' : `Back to ${IT().title}`;
   }
   const backBtn = () => `<button type="button" class="icon-btn sm" data-action="nav-back" aria-label="${esc(backLabel())}" data-tip="${esc(backLabel())}" data-tip-pos="bottom-start">${I.back}</button>`;
@@ -547,6 +557,7 @@
     if (v === 'player') bindScrub();
     if (v === 'pdf') bindPdfScroll('main');
     trackLocation();
+    refreshBackBtn();
     applyTheater();
     const f = $('.is-focus', main);
     if (f) requestAnimationFrame(() => f.scrollIntoView({ block: 'center', behavior: 'smooth' }));
@@ -1196,7 +1207,7 @@
     if (!state.pdf) return;
     const cur0 = $('.still-playing', body), html = playingBanner();
     if (cur0) { if (html) cur0.outerHTML = html; else cur0.remove(); }
-    else if (html) body.insertAdjacentHTML('afterbegin', html);
+    else if (html) { const bar = $('.pdf-bar', body); if (bar) bar.insertAdjacentHTML('afterend', html); else body.insertAdjacentHTML('afterbegin', html); }
   }
   function renderPdf(p = state.pdf, scope = 'pane') {
     const pages = Array.from({ length: p.pages }, (_, i) => `
@@ -1206,7 +1217,7 @@
         : `<div class="overline">${esc(p.title)} · Page ${i + 1}</div><p>Placeholder page ${i + 1}.</p>`}
         ${'<hr>'.repeat(i === 0 ? 8 : 10)}<span class="pdf-pnum">${i + 1}</span>
       </div>`).join('');
-    const bar = scope === 'pane' ? `${playingBanner()}<div class="pdf-bar" data-scope="pane">
+    const bar = scope === 'pane' ? `<div class="pdf-bar" data-scope="pane">
         <span class="pdf-bar-left"><span class="tb-anchor">
           <button type="button" class="tb-btn sm" data-action="pane-pages" aria-haspopup="menu" aria-expanded="false">${I.sessions}<span>Pages</span></button>
           <div class="tb-menu pane-pages-menu" role="menu" data-action="noop" hidden>${Array.from({ length: p.pages }, (_, i) => `<button type="button" role="menuitem" class="${(p.page || 1) === i + 1 ? 'is-on' : ''}" data-action="tb-goto-page" data-scope="pane" data-page="${i + 1}"><span class="tb-thumb"></span>Page ${i + 1}</button>`).join('')}</div>
@@ -1215,7 +1226,7 @@
         <button type="button" class="icon-btn xs" data-action="pdf-zoom" data-scope="pane" data-d="10" aria-label="Zoom in">${I.plus}</button></span></span>
         <span class="pdf-bar-right"><span class="pdf-page-count">Page <span data-bind="pdf-page">${p.page || 1}</span> of ${p.pages}</span>${bookmarkBtn('pane')}
           <button type="button" class="icon-btn sm" data-action="print" aria-label="Print" data-tip="Print" data-tip-pos="bottom">${I.print}</button>
-          <button type="button" class="icon-btn sm" data-action="download" aria-label="Save to computer" data-tip="Save to computer" data-tip-pos="bottom-end">${I.save}</button></span></div>` : '';
+          <button type="button" class="icon-btn sm" data-action="download" aria-label="Save to computer" data-tip="Save to computer" data-tip-pos="bottom-end">${I.save}</button></span></div>${playingBanner()}` : '';
     return `${bar}<div class="pdf-scroll" id="pdf-scroll-${scope}"><div class="pdf-pages">${pages}</div></div>`;
   }
   const pdfDoc = (scope) => (scope === 'main' ? state.mainPdf : state.pdf);
