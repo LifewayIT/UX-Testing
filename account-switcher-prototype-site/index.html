@@ -427,6 +427,12 @@ body.is-checkout .bar { padding: 20px 24px; }
 .dup-note { margin-top: 6px; font-size: 13px; line-height: 1.4; color: #8a5a00; background: #fff4dc; border-radius: 6px; padding: 6px 8px; }
 .added-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .added-wrap .linkbtn { font-size: 14px; }
+.sh-acc { background: none; border: 0; padding: 0; display: flex; align-items: center; gap: 8px; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.sh-acc .chev { display: inline-grid; place-items: center; transition: transform .15s; }
+.sh-acc .chev svg { width: 18px; height: 18px; }
+.sh-acc[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.sh-acc-body[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .sh-acc .chev { transition: none; } }
 .sh-saved { font-size: 14px; color: var(--ink-2); margin: 8px 0 0; }
 .sh-saved:empty { display: none; }
 .sh-saved .linkbtn { font-size: 14px; }
@@ -572,7 +578,7 @@ body.is-checkout .bar { padding: 20px 24px; }
   };
   let state, undoStack = [], openPop = null, toastTimers = new Map();
   const params = new URLSearchParams(location.search);
-  let settings = { churches: params.get('churches') === '2' ? 2 : 1, showTask: params.get('banner') === '1', cartOption: params.get('option') === '2' ? 2 : 1, step1Auto: params.get('step1auto') === '1' };
+  let settings = { churches: params.get('churches') === '2' ? 2 : 1, showTask: params.get('banner') === '1', cartOption: params.get('option') === '1' ? 1 : 2, step1Auto: params.get('step1optin') !== '1' };
   const SESSION = Date.now().toString(36);
   const log = [];
 
@@ -986,7 +992,7 @@ body.is-checkout .bar { padding: 20px 24px; }
       state.carts[id] = moved.map(l => ({ ...l }));
       state.review = { mode: 'optin', merged: {}, order: [], held: existing, heldOrder: existing.map(l => l.pid), hAdded: {} };
     }
-    state.active = id; state.sheetAdded = [];
+    state.active = id; state.sheetAdded = []; state.secOpen = {};
     const n = moved.reduce((t, l) => t + l.qty, 0);
     state.sheetOpen = existing.length > 0 || reviewOthers().length > 0;
     record(`Checkout Step 1: ${A(state.co.origin).short} → ${A(id).short}; moved ${items(n)}${existing.length ? (settings.step1Auto ? '; existing items added automatically' : '; existing items opt-in') : ''}`);
@@ -1003,7 +1009,7 @@ body.is-checkout .bar { padding: 20px 24px; }
     const today = {}; guestLines.forEach(l => { today[l.pid] = (today[l.pid] || 0) + l.qty; });
     state.review = { merged, order: prev.map(l => l.pid), done: {}, today };
     record(`Ordering for ${A(id).short}. Guest items: ${guestLines.map(l => P(l.pid).title).join(', ') || 'none'}. Merged from previous session: ${prev.map(l => P(l.pid).title).join(', ') || 'none'}`);
-    state.sheetAdded = [];
+    state.sheetAdded = []; state.secOpen = {};
     state.sheetOpen = reviewItems().length > 0 || reviewOthers().length > 0;
     if (state.sheetOpen) record('Review sheet opened');
     go('checkout');
@@ -1205,6 +1211,23 @@ body.is-checkout .bar { padding: 20px 24px; }
           <button class="btn btn-gold" data-sheet-close style="width:100%;padding:13px;font-size:17px;margin-top:8px">Continue to checkout</button></div>
       </aside>`;
     if (!hadFocus) { const x = root.querySelector('.sx'); if (x) x.focus(); }
+    if ((mRows.length || heldHtml) && hasOthers) {
+      state.secOpen = state.secOpen || {};
+      root.querySelectorAll('.sheet-body .sh-sec').forEach((sec, i) => {
+        const h = sec.querySelector('.sh-h'); const h3 = h && h.querySelector('h3'); if (!h3) return;
+        const rowEl = sec.querySelector('[data-row]');
+        const key = sec.querySelector('[data-mrow],[data-hrow]') ? 'mine' : rowEl ? 'o-' + rowEl.dataset.row.split(':')[0] : 's' + i;
+        const body = document.createElement('div'); body.className = 'sh-acc-body'; body.id = 'acc-' + key;
+        while (h.nextSibling) body.appendChild(h.nextSibling);
+        sec.appendChild(body);
+        const open = key in state.secOpen ? state.secOpen[key] : key === 'mine';
+        const btn = document.createElement('button'); btn.className = 'sh-acc'; btn.dataset.secToggle = key;
+        btn.setAttribute('aria-expanded', String(open)); btn.setAttribute('aria-controls', body.id);
+        btn.innerHTML = `<span class="chev" aria-hidden="true">${CHEVRON}</span>`;
+        while (h3.firstChild) btn.appendChild(h3.firstChild);
+        h3.appendChild(btn); body.hidden = !open;
+      });
+    }
   }
   function viewDone() {
     const o = state.order; const a = A(o.acct);
@@ -1344,6 +1367,7 @@ body.is-checkout .bar { padding: 20px 24px; }
     if (d.pick) { state.pick = d.pick; return render(); }
     if ('whoContinue' in d) return continueWho();
     if ('sheetCart' in d) { state.sheetOpen = false; record('Left checkout to view saved items'); return go('cart'); }
+    if (d.secToggle) { const open = t.getAttribute('aria-expanded') !== 'true'; t.setAttribute('aria-expanded', String(open)); const b = document.getElementById(t.getAttribute('aria-controls')); if (b) b.hidden = !open; state.secOpen = state.secOpen || {}; state.secOpen[d.secToggle] = open; return; }
     if (d.coChange) return changeAtCheckout(d.coChange);
     if ('moveSheet' in d) { state.moveSheet = true; state.mvDone = {}; record('Opened move-items sheet'); return render(); }
     if ('sheetClose' in d && state.moveSheet) { state.moveSheet = false; record('Closed move-items sheet'); return render(); }

@@ -50,8 +50,8 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
   <div class="card opts">
     <label><input type="checkbox" id="optBanner"> Show the task banner inside the prototype</label>
     <label><input type="checkbox" id="optTwoChurches"> Link the user to two churches (default is one)</label>
-    <label><input type="checkbox" id="optOption2"> Option 2: move-items sheet instead of the previous-cart section</label>
-    <label><input type="checkbox" id="optStep1Auto"> Checkout Step 1 (signed in): add the selected cart’s items automatically (default is opt-in)</label>
+    <label><input type="checkbox" id="optOption2"> Option 1: previous-cart section instead of the move-items sheet (default is Option 2)</label>
+    <label><input type="checkbox" id="optStep1Auto"> Checkout Step 1 (signed in): make the selected cart’s items opt-in (default adds them automatically, like guest checkout)</label>
   </div>
 
   <h2>Tasks</h2>
@@ -80,7 +80,7 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
       done: 'The Forge is in the personal cart and out of Mount Zion’s cart.' },
     { id: 't3', name: 'Task 3: Bring an item over from the previous cart',
       say: 'You’re shopping for Mount Zion and remember you added a book to your personal cart earlier. Add it to this order.',
-      setup: 'Signed in, shopping for Mount Zion on the Bible Studies page. The personal cart has Kingdom Authority. Use the option setting to compare Option 1 (section) and Option 2 (move-items sheet).',
+      setup: 'Signed in, shopping for Mount Zion on the Bible Studies page. The personal cart has Kingdom Authority. Defaults to Option 2 (move-items sheet); use the option setting to compare Option 1 (section).',
       done: 'Kingdom Authority is in Mount Zion’s cart.' },
     { id: 't4', name: 'Task 4: Guest signs in at checkout',
       say: 'Without signing in, add a few items and go to checkout. Sign in, then buy them for Mount Zion.',
@@ -94,7 +94,7 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
   var base = new URL('index.html', location.href).href;
   var goalBase = new URL('complete.html', location.href).href;
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function opts() { var q = ''; if (document.getElementById('optBanner').checked) q += '&banner=1'; if (document.getElementById('optTwoChurches').checked) q += '&churches=2'; if (document.getElementById('optOption2').checked) q += '&option=2'; if (document.getElementById('optStep1Auto').checked) q += '&step1auto=1'; return q; }
+  function opts() { var q = ''; if (document.getElementById('optBanner').checked) q += '&banner=1'; if (document.getElementById('optTwoChurches').checked) q += '&churches=2'; if (document.getElementById('optOption2').checked) q += '&option=1'; if (document.getElementById('optStep1Auto').checked) q += '&step1optin=1'; return q; }
   function urlRow(label, url, open) {
     return '<div class="url-row"><div class="label">' + label + '</div><div class="url"><code>' + esc(url) + '</code><button data-copy="' + esc(url) + '">Copy</button>' + (open ? '<a class="btn" href="' + esc(url) + '" target="_blank" rel="noopener">Open</a>' : '') + '</div></div>';
   }
