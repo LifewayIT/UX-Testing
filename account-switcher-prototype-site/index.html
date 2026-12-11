@@ -391,6 +391,10 @@ body.is-login .bar { padding: 20px 24px; }
 @media (max-width: 1100px) { .plp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 800px) { .plp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 16px; } .buy { flex-wrap: wrap; } }
 
+
+.logo img { height: 43px; width: auto; display: block; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo img { filter: invert(1) brightness(1.6); } }
+:root[data-theme="dark"] .logo img { filter: invert(1) brightness(1.6); }
 /* Secure checkout header */
 .secure { display: none; flex: 1; justify-content: center; align-items: center; gap: 10px; font-size: 24px; font-weight: 600; }
 .secure svg { width: 22px; height: 22px; }
@@ -490,7 +494,7 @@ body.is-checkout .bar { padding: 20px 24px; }
 <header class="site">
   <div class="blanket" id="blanket" hidden></div>
   <div class="bar">
-    <button class="logo" id="logo" aria-label="Lifeway home">Lifeway</button>
+    <button class="logo" id="logo" aria-label="Lifeway home"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJMYXllcl8xIiB2aWV3Qm94PSIwIDAgMjk5LjEyIDg0LjAxIj48ZGVmcz48c3R5bGU+LmNscy0xe2ZpbGw6IzQzNDI0NH08L3N0eWxlPjwvZGVmcz48cGF0aCBkPSJNMjM0Ljc1IDIwLjd2My43M2MtMi40NC0yLjQ0LTUuNTItNC41LTEyLjQ2LTQuNjItMTEuNy0uMjItMjEuNSA5LjM3LTIxLjU4IDIyLjYxLS4wOCAxMi40NiA5LjUxIDIyLjYxIDIxLjU4IDIyLjQ4IDYuOTQtLjA3IDkuODktMi4wNiAxMi40Ni00LjYzbC4wNSAzLjUyaDExLjY2VjIwLjdoLTExLjcxWk0yMjMuNyA1NC4xYy02LjY4LjEzLTExLjMxLTUuMTQtMTEuNDMtMTEuNjktLjEzLTYuNjggNC44OC0xMS44MiAxMS40My0xMS44MiA2LjI5IDAgMTEuNjkgNC40OSAxMS42OSAxMS42OXMtNC44OCAxMS42OS0xMS42OSAxMS44MlpNMCA2My43NmgzNC45NWwtLjAxLTExLjc4SDEyLjg1bC4wMi00OS43OEgwdjYxLjU2ek02My4wNiAyMi4yNnYtMi45OEM2My4wNiA3LjAxIDY5LjM3IDAgODEuMDMgMGg0LjkxdjEwLjY5aC0yLjYzYy02LjU3IDAtOC42OCAzLjU5LTguNzcgOC41bC4wMyAxLjQxSDg2djExLjc2SDc0LjU2djMxLjM5SDYzLjA1VjMxLjJNMTg3LjcgMjAuNjJoMTMuMTFsLTE1LjIzIDQzLjEyaC0xMC4zNGwtOC44Ny0yNy45OC04LjU4IDI3Ljk4aC0xMC4zNWwtMTUuNjktNDMuMTJoMTMuMTFsOC4xMyAyNi4zMiA4LjIxLTI2LjMyaDEwLjE2bDguMjIgMjYuMzIgOC4xMi0yNi4zMnpNMjU3Ljc5IDg0LjAxbDEwLjk0LTI0LjIxLTE2Ljg5LTM5LjE0aDEyLjc3bDEwLjYxIDI0LjUgMTAuOTItMjQuNTQgMTIuOTguMDMtMjguMjcgNjMuMzZoLTEzLjA2ek0xMzEuNzEgNDYuNTZjLjA4LTEuMTMuMTYtMi4yNi4xNi0zLjIzIDAtMTIuMjktNi42My0yMy41Mi0yMS4xLTIzLjUyLTEyLjYxIDAtMjEuNDIgMTAuMTktMjEuNDIgMjIuNTV2LjE2YzAgMTMuMjYgOS42MiAyMi4zOSAyMi42NCAyMi4zOSA3LjU2IDAgMTMuMjQtMi44NiAxNy4yNi03LjU3bC02LjY3LTYuNjdjLTMuMzYgMy4xLTYuMzQgNC4zOC0xMC40MyA0LjM4LTUuNSAwLTkuMzgtMi45MS0xMC41OS04LjQ5aDMwLjE1Wm0tMTEuOC03LjY4SDEwMS40Yy45Ny01LjU4IDQuMjgtOS4yMiA5LjM4LTkuMjJzOC40MSAzLjcyIDkuMTMgOS4yMlpNNDMuMDQgMy45OGgxMS42MXYxMS42MUg0My4wNHpNNTQuOTggMzIuMzcgNDMuMTYgMjAuNTVIMzEuOTF2MTEuODJINDMuMnYzMS4zOWgxMS43OFYzMi4zN3pNMjk2LjU2IDU4LjljMCAyLjU2LTIuMDQgNC42NC00LjYgNC42NHMtNC41OC0yLjA3LTQuNTgtNC42NCAyLjAyLTQuNjUgNC41OC00LjY1IDQuNiAyLjA5IDQuNiA0LjY1Wm0tLjgxIDBjMC0yLjExLTEuNjgtMy44My0zLjc4LTMuODNzLTMuNzggMS43Mi0zLjc4IDMuODMgMS42NyAzLjgyIDMuNzggMy44MiAzLjc4LTEuNzEgMy43OC0zLjgyWm0tMy4wNi43MSAxLjE0IDEuNTloLTEuMDZsLTEuMDktMS41NGgtLjMxdjEuNTRoLS45NnYtNC41MmgxLjhjMS4wMiAwIDEuNTEuNzEgMS41MSAxLjQ2IDAgLjg3LS4zOCAxLjMxLTEuMDIgMS40N1ptLTEuMzMtMi4wNXYxLjNoLjcyYy40OSAwIC42OC0uMzcuNjgtLjY2cy0uMi0uNjQtLjY2LS42NGgtLjc1WiIgY2xhc3M9ImNscy0xIi8+PC9zdmc+" alt="Lifeway" width="153" height="43"></button>
     <div class="search" aria-hidden="true"><span>Search by keyword, title, author, ISBN, etc.</span>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></div>
     <div class="acct-login-title">Account Log In</div>
