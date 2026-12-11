@@ -1047,3 +1047,28 @@ button.strip-ring:hover { background: var(--surface-section); }
 [data-tip]::after { display: none !important; }
 #tip-layer { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #2b2b2c; color: #fff; font-size: 12px; font-weight: 500; line-height: 1; padding: 7px 9px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.18); opacity: 0; transition: opacity 120ms ease; }
 #tip-layer.show { opacity: 1; }
+
+/* Round 10: under-video details + sticky player header */
+.player-view > .player-head { position: sticky; top: 0; z-index: 6; background: #fff; border-bottom: 1px solid var(--border); }
+.player-meta { padding: 18px 24px 0; }
+.player-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 24px 4px; }
+.player-actions .btn-outline { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; font-size: 12.5px; }
+.player-actions .btn-outline svg { width: 13px; height: 13px; }
+.player-actions [data-bind="note-time"] { font-variant-numeric: tabular-nums; }
+.player-tabs { display: flex; gap: 20px; padding: 0 24px; margin-top: 14px; border-bottom: 1px solid var(--border); }
+.player-tabs button { padding: 10px 2px; font-size: 13.5px; font-weight: 600; color: var(--text-2); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.player-tabs button:hover { color: var(--text); }
+.player-tabs button.is-on { color: var(--text); border-bottom-color: var(--brand); }
+.player-tabpanel { padding: 16px 24px 48px; max-width: 860px; }
+.pl-overview { font-size: 14px; line-height: 1.65; color: var(--text-2); margin-bottom: 18px; }
+.pl-h { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+.chapters { display: flex; flex-direction: column; gap: 2px; }
+.chap { display: flex; align-items: baseline; gap: 14px; width: 100%; padding: 7px 8px; margin-left: -8px; border-radius: 8px; text-align: left; font-size: 13.5px; color: var(--text); }
+.chap:hover { background: var(--surface-sunken); }
+.chap-t { flex: 0 0 44px; font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.chap.is-current { background: var(--brand-tint); }
+.chap.is-current .chap-t { color: var(--accent-text); font-weight: 700; }
+.transcript .chap { line-height: 1.55; }
+.transcript .chap b { font-weight: 600; }
+/* "Playing" sits before the chevron on a playing session item */
+.ci > .ci-chev { margin-right: 4px; }

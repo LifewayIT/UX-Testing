@@ -357,8 +357,56 @@
             </div>
           </div>
         </div>
-        <div class="player-meta"><h1>${title}</h1><p>${meta}</p></div>
+        <div class="player-meta"><h1>${title}</h1><p>${meta}${!clip && sessionInfo(c).ref ? ` · ${sessionInfo(c).ref}` : ''}</p></div>
+        ${clip ? '' : renderPlayerDetails(c)}
       </div>`;
+  }
+
+  /* ---------- Under the video: actions + Overview / Transcript ---------- */
+  function sessionInfo(s) {
+    const it = IT();
+    const S4 = it.id === 'study' && s.n === 4;
+    const marks = S4
+      ? [[0, 'Welcome and recap'], [252, 'Reading 1 Samuel 3'], [870, 'Four ways God speaks'], [1685, 'The Spirit as interpreter'], [2200, 'Group discussion prompt']]
+      : [[0, 'Welcome and recap'], [0.1, 'Opening Scripture'], [0.35, 'Main teaching'], [0.67, 'Putting it into practice'], [0.87, 'Group discussion prompt']].map(([f, t]) => [Math.round(f * s.secs), t]);
+    return {
+      ref: S4 ? '1 Samuel 3' : '',
+      overview: `${s.summary} Placeholder overview written for usability testing; the real session description will be added later.`,
+      chapters: marks
+    };
+  }
+  function renderPlayerDetails(c) {
+    const it = IT(), info = sessionInfo(c), R = it.resources || {};
+    const vgIndex = c.contents.findIndex((x) => x.kind === 'file' && /^Viewer guide/.test(x.title));
+    const guide = it.id === 'study' ? { i: 1, label: 'Leader guide (PDF)' } : R.files && R.files[0] ? { i: 0, label: `${R.files[0].title.split(' · ')[0]} (PDF)` } : null;
+    const tab = state.playerTab || 'overview';
+    const chapters = info.chapters.map(([t, label]) => `<li><button type="button" class="chap" data-action="pl-seek" data-t="${t}" data-bind="chap"><span class="chap-t">${fmt(t)}</span><span>${label}</span></button></li>`).join('');
+    const transcript = info.chapters.map(([t, label]) => `
+      <li><button type="button" class="chap" data-action="pl-seek" data-t="${t}" data-bind="chap"><span class="chap-t">${fmt(t)}</span><span><b>${label}.</b> Placeholder transcript text for this part of the session. The real transcript will be added for testing.</span></button></li>`).join('');
+    return `<div class="pl-details" id="pl-details">
+      <div class="player-actions">
+        ${vgIndex >= 0 ? `<button type="button" class="btn-outline sm" data-action="open-file" data-n="${c.n}" data-i="${vgIndex}">Open viewer guide</button>` : ''}
+        ${guide ? `<button type="button" class="btn-outline sm" data-action="res-open" data-src="file" data-i="${guide.i}">${guide.label}</button>` : ''}
+        <button type="button" class="btn-outline sm" data-action="pl-note">${I.pen}<span>Add note at <span data-bind="note-time">${fmt(c.watched)}</span></span></button>
+        <button type="button" class="btn-outline sm" data-action="share">Share</button>
+      </div>
+      <div class="player-tabs" role="tablist">
+        <button type="button" role="tab" class="${tab === 'overview' ? 'is-on' : ''}" aria-selected="${tab === 'overview'}" data-action="pl-tab" data-tab="overview">Overview</button>
+        <button type="button" role="tab" class="${tab === 'transcript' ? 'is-on' : ''}" aria-selected="${tab === 'transcript'}" data-action="pl-tab" data-tab="transcript">Transcript</button>
+      </div>
+      <div class="player-tabpanel" role="tabpanel">
+        ${tab === 'overview'
+          ? `<p class="pl-overview">${esc(info.overview)}</p><h3 class="pl-h">In this session</h3><ol class="chapters">${chapters}</ol>`
+          : `<ol class="chapters transcript">${transcript}</ol>`}
+      </div></div>`;
+  }
+  function highlightChapter() {
+    const els = $$('[data-bind="chap"]');
+    if (!els.length || state.clip) return;
+    const w = MCUR().watched;
+    let on = null;
+    els.forEach((b) => { if (+b.dataset.t <= w) on = b.dataset.t; });
+    els.forEach((b) => b.classList.toggle('is-current', b.dataset.t === on));
   }
 
   /* ---------- Workbook page (study) ---------- */
@@ -554,7 +602,7 @@
     const v = state.view;
     main.innerHTML = v === 'player' ? renderPlayer() : v === 'workbook' ? renderWorkbook() : v === 'reader' ? renderReader() : v === 'pdf' && state.mainPdf ? renderMainPdf() : renderDetail();
     main.scrollTop = 0;
-    if (v === 'player') bindScrub();
+    if (v === 'player') { bindScrub(); highlightChapter(); }
     if (v === 'pdf') bindPdfScroll('main');
     trackLocation();
     refreshBackBtn();
@@ -858,9 +906,9 @@
         ${map.tile}
         <span class="ci-text"><b>${x.title}</b><small class="w-normal">${x.sub} · ${x.meta}</small><small class="w-wide">${x.sub}</small></span>
         <span class="ci-meta w-wide">${x.meta}</span>
-        <span class="ci-chev ${x.kind === 'reading' ? 'w-compact' : 'w-not-wide'}">${I.chevRight}</span>
+        ${playingThis ? '' : `<span class="ci-chev ${x.kind === 'reading' ? 'w-compact' : 'w-not-wide'}">${I.chevRight}</span>`}
       </button>
-      ${playingThis ? liveBtn() : `<button type="button" class="btn-outline sm ci-btn ${btnCls}" data-action="${map.action}" ${map.data} tabindex="-1" aria-hidden="true">${map.btn}</button>`}
+      ${playingThis ? `${liveBtn()}<span class="ci-chev w-not-wide" aria-hidden="true">${I.chevRight}</span>` : `<button type="button" class="btn-outline sm ci-btn ${btnCls}" data-action="${map.action}" ${map.data} tabindex="-1" aria-hidden="true">${map.btn}</button>`}
     </li>`;
   }
   function videoRow(s) {
@@ -1413,6 +1461,7 @@
     $$('[data-bind="knob"]').forEach((el) => (el.style.left = pct + '%'));
     $$('[data-bind="time"]').forEach((el) => (el.textContent = `${fmt(media.obj.watched)} / ${fmt(media.secs)}`));
     $$('[data-bind="banner-time"]').forEach((el) => (el.textContent = fmt(media.obj.watched)));
+    if (!state.clip) { $$('[data-bind="note-time"]').forEach((el) => (el.textContent = fmt(media.obj.watched))); highlightChapter(); }
     const sc = $('#scrub');
     if (sc) { sc.setAttribute('aria-valuenow', Math.floor(media.obj.watched)); sc.setAttribute('aria-valuetext', `${fmt(media.obj.watched)} of ${fmt(media.secs)}`); }
     if (sameItem() && !isBook()) {
@@ -1776,6 +1825,33 @@
         return backToDetail();
       case 'back-detail': return backToDetail();
       case 'nav-back': return navBack();
+      case 'pl-tab': {
+        state.playerTab = el.dataset.tab;
+        const d = $('#pl-details');
+        if (d) { d.outerHTML = renderPlayerDetails(cur()); highlightChapter(); }
+        return;
+      }
+      case 'pl-seek': {
+        if (state.clip) return;
+        const c = MCUR();
+        c.watched = Math.min(c.secs - 1, +el.dataset.t);
+        if (state.ended) { state.ended = false; clearUpNext(); showEndcard(); }
+        updateLive();
+        if (!state.playing) setPlaying(true);
+        return;
+      }
+      case 'pl-note': { // "Add note at 18:42" → Notebook tab with a new note tied to this moment
+        if (!it.hasNotebook) { it.hasNotebook = true; buildChrome(); }
+        if (state.theater) { state.theater = false; state.overlay.open = false; renderMain(); } // the pane needs to be visible
+        if (state.pdf) closePdf(true);
+        state.resView = null;
+        state.tab = 'notebook';
+        state.paneOpen = true;
+        updateChrome();
+        nbNew();
+        syncURL();
+        return;
+      }
       case 'theater':
         state.theater = !state.theater;
         if (!state.theater) state.overlay.open = false;
