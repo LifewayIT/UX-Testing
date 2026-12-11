@@ -50,6 +50,8 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
   <div class="card opts">
     <label><input type="checkbox" id="optBanner"> Show the task banner inside the prototype</label>
     <label><input type="checkbox" id="optTwoChurches"> Link the user to two churches (default is one)</label>
+    <label><input type="checkbox" id="optOption2"> Option 2: move-items sheet instead of the previous-cart section</label>
+    <label><input type="checkbox" id="optStep1Auto"> Checkout Step 1 (signed in): add the selected cart’s items automatically (default is opt-in)</label>
   </div>
 
   <h2>Tasks</h2>
@@ -70,29 +72,29 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
   var TASKS = [
     { id: 't1', name: 'Task 1: Move items to the church cart',
       say: 'You’ve added a few items to your cart. Your church needs these items. Buy them for Mount Zion.',
-      setup: 'Signed in, shopping for the personal account on the shop page. The personal cart has 3 items.',
+      setup: 'Signed in, shopping for the personal account on the Bible Studies page. The personal cart has The Gospel Project Personal Study Guide, Together, and 2 Explore the Bible Daily Discipleship Guides.',
       done: 'All three items are in Mount Zion’s cart, with none left in the personal cart.' },
     { id: 't2', name: 'Task 2: Move a personal item out of the church cart',
       say: 'You have items for the church and one item for yourself in the church cart. Buy your item personally.',
-      setup: 'Signed in, shopping for Mount Zion, on the cart page. Mount Zion’s cart has bulletins, a Ministry Grid subscription (church/org only) and Experiencing God.',
-      done: 'Experiencing God is in the personal cart and out of Mount Zion’s cart.' },
-    { id: 't3', name: 'Task 3: Bring an item over from another cart',
+      setup: 'Signed in, shopping for Mount Zion, on the cart page. Mount Zion’s cart has 10 Explore the Bible guides, a Ministry Grid subscription (church/org only), and The Forge.',
+      done: 'The Forge is in the personal cart and out of Mount Zion’s cart.' },
+    { id: 't3', name: 'Task 3: Bring an item over from the previous cart',
       say: 'You’re shopping for Mount Zion and remember you added a book to your personal cart earlier. Add it to this order.',
-      setup: 'Signed in, shopping for Mount Zion on the shop page. The personal cart has All Who Draw Near.',
-      done: 'All Who Draw Near is in Mount Zion’s cart.' },
+      setup: 'Signed in, shopping for Mount Zion on the Bible Studies page. The personal cart has Kingdom Authority. Use the option setting to compare Option 1 (section) and Option 2 (move-items sheet).',
+      done: 'Kingdom Authority is in Mount Zion’s cart.' },
     { id: 't4', name: 'Task 4: Guest signs in at checkout',
       say: 'Without signing in, add a few items and go to checkout. Sign in, then buy them for Mount Zion.',
-      setup: 'Logged out on the shop page. Mount Zion and the personal cart have items from a previous session.',
+      setup: 'Logged out on the Bible Studies page. Mount Zion’s cart has 2 Advanced Bible Studies and the personal cart has The Titus Ten, from a previous session.',
       done: 'After signing in, every item added as a guest is in Mount Zion’s order (chosen in the “Who is this order for?” modal).' },
     { id: 't5', name: 'Task 5: Add from the review sheet',
-      say: 'Check out for Mount Zion. While you’re checking out, also buy the devotional you left in your personal cart last week.',
-      setup: 'Logged out on the cart page with one item in the guest cart. The personal cart has All Who Draw Near and another book.',
-      done: 'After signing in for Mount Zion, All Who Draw Near has been added from the review sheet.' }
+      say: 'Check out for Mount Zion. While you’re checking out, also buy Together, the Bible study you left in your personal cart last week.',
+      setup: 'Logged out on the cart page with The Forge in the guest cart. Mount Zion’s cart has 10 Explore the Bible guides; the personal cart has Together and The Titus Ten.',
+      done: 'After signing in for Mount Zion, Together has been added from the review sheet.' }
   ];
   var base = new URL('index.html', location.href).href;
   var goalBase = new URL('complete.html', location.href).href;
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function opts() { var q = ''; if (document.getElementById('optBanner').checked) q += '&banner=1'; if (document.getElementById('optTwoChurches').checked) q += '&churches=2'; return q; }
+  function opts() { var q = ''; if (document.getElementById('optBanner').checked) q += '&banner=1'; if (document.getElementById('optTwoChurches').checked) q += '&churches=2'; if (document.getElementById('optOption2').checked) q += '&option=2'; if (document.getElementById('optStep1Auto').checked) q += '&step1auto=1'; return q; }
   function urlRow(label, url, open) {
     return '<div class="url-row"><div class="label">' + label + '</div><div class="url"><code>' + esc(url) + '</code><button data-copy="' + esc(url) + '">Copy</button>' + (open ? '<a class="btn" href="' + esc(url) + '" target="_blank" rel="noopener">Open</a>' : '') + '</div></div>';
   }
@@ -130,7 +132,7 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
     if (e.target.id === 'clear') { try { localStorage.removeItem('lwProtoLog'); } catch (x) {} renderLog(); }
   });
   document.getElementById('optBanner').addEventListener('change', render);
-  document.getElementById('optTwoChurches').addEventListener('change', render);
+  document.getElementById('optTwoChurches').addEventListener('change', render); document.getElementById('optOption2').addEventListener('change', render); document.getElementById('optStep1Auto').addEventListener('change', render);
   render(); renderLog();
 })();
 </script>

@@ -22,7 +22,7 @@ A clickable prototype of the header account switcher, separate carts per account
 - Start: `index.html?task=t1` … `index.html?task=t5`
 - Goal: `complete.html?task=t1` … `complete.html?task=t5`
 - Free explore: `index.html` (logged out) or `index.html?task=free` (signed in)
-- Options you can add to any start URL: `&banner=1` shows the task text inside the prototype; `&churches=2` links the user to two churches instead of one (the default).
+- Options you can add to any start URL: `&banner=1` shows the task text inside the prototype; `&churches=2` links the user to two churches instead of one (the default); `&option=2` uses the move-items sheet instead of the previous-cart section; `&step1auto=1` adds the selected cart’s items automatically when a signed-in user changes the account at checkout (the default is opt-in).
 
 ## Notes
 
