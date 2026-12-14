@@ -408,6 +408,7 @@ body.is-login .bar { padding: 20px 24px; }
 .cover.img { background: transparent !important; padding: 0; box-shadow: none; display: flex; align-items: center; justify-content: center; }
 .cover.img img { width: 100%; height: 100%; object-fit: contain; }
 .mv-link-wrap { margin: -4px 0 8px; font-size: 15px; }
+.empty { margin-bottom: 20px; }
 @media (max-width: 1100px) { .plp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 800px) { .plp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 16px; } .buy { flex-wrap: wrap; } }
 
@@ -1170,6 +1171,19 @@ body.is-checkout .bar { padding: 20px 24px; }
       const tot = root.querySelector('#sheetTotal'); if (tot) tot.textContent = money(cart.reduce((t, l) => t + P(l.pid).price * l.qty, 0));
       return;
     }
+    if (kind === 'mvback') {
+      const key = acct + ':' + pid; const q = (state.mvDone || {})[key]; if (!q) return;
+      const cart = state.carts[state.active]; const line = cart.find(l => l.pid === pid); if (!line) return;
+      const take = Math.min(q, line.qty); line.qty -= take; if (line.qty <= 0) cart.splice(cart.indexOf(line), 1);
+      putInto(state.carts[acct], pid, take); delete state.mvDone[key];
+      const p = P(pid);
+      record(`Move-items sheet: moved “${p.title}” back to ${A(acct).short}`);
+      toast(`Moved “${p.title}” back to ${cartPossessive(acct)}.`);
+      render(true);
+      const root = document.getElementById('sheetRoot'); const row = root.querySelector(`[data-mvrow="${acct}:${pid}"]`);
+      if (row) { row.classList.remove('is-added'); const w = row.querySelector('.added-wrap'); if (w) { const b = document.createElement('button'); b.className = 'btn-cart'; b.dataset.sheet = 'mv'; b.dataset.pid = pid; b.dataset.acct = acct; b.innerHTML = CART_PLUS + 'Move to this cart'; w.replaceWith(b); b.focus(); } }
+      return;
+    }
     if (kind === 'mv' || kind === 'mvall') {
       const snapV = JSON.stringify({ carts: state.carts }); const src = state.carts[acct];
       const pids = kind === 'mv' ? [pid] : src.map(l => l.pid); const a = A(state.active); const movedIds = []; let n = 0;
@@ -1179,7 +1193,7 @@ body.is-checkout .bar { padding: 20px 24px; }
       toast(`${items(n)} moved to ${cartPossessive(state.active)}.`, { action: 'Undo', onAction: () => { state.carts = JSON.parse(snapV).carts; movedIds.forEach(id => { delete state.mvDone[acct + ':' + id]; }); record('Undo'); render(); } });
       render(true);
       const root = document.getElementById('sheetRoot');
-      movedIds.forEach(id => { const row = root.querySelector(`[data-mvrow="${acct}:${id}"]`); if (row) { row.classList.add('is-added'); const b = row.querySelector('[data-sheet="mv"]'); if (b) { const sp = document.createElement('span'); sp.className = 'added'; sp.tabIndex = -1; sp.textContent = '✓ Moved'; b.replaceWith(sp); } } });
+      movedIds.forEach(id => { const row = root.querySelector(`[data-mvrow="${acct}:${id}"]`); if (row) { row.classList.add('is-added'); const b = row.querySelector('[data-sheet="mv"]'); if (b) { const w = document.createElement('span'); w.className = 'added-wrap'; w.innerHTML = `<span class="added" tabindex="-1">✓ Moved</span><button class="linkbtn" data-sheet="mvback" data-pid="${id}" data-acct="${acct}">Move back</button>`; b.replaceWith(w); } } });
       if (state.carts[acct].length < 2) { const aa = root.querySelector('[data-sheet="mvall"]'); if (aa) aa.remove(); }
       return;
     }
@@ -1256,7 +1270,7 @@ body.is-checkout .bar { padding: 20px 24px; }
       if (!src) { root.innerHTML = ''; return; }
       const done = state.mvDone || {}; const lines = state.carts[src];
       const movedRows = Object.keys(done).filter(k => k.startsWith(src + ':')).map(k => ({ pid: k.split(':')[1], qty: done[k] }));
-      const row = (p, q, moved) => `<div class="sh-item ${moved ? 'is-added' : ''}" data-mvrow="${src}:${p.id}">${cover(p, 'xs')}<div class="info"><h4>${esc(p.title)}</h4><div class="note">Qty ${q} · ${money(p.price * q)}</div></div>${moved ? '<span class="added">✓ Moved</span>' : (p.churchOnly && a.type !== 'church' ? '<span class="note">Church/org only</span>' : `<button class="btn-cart" data-sheet="mv" data-pid="${p.id}" data-acct="${src}">${CART_PLUS}Move to this cart</button>`)}</div>`;
+      const row = (p, q, moved) => `<div class="sh-item ${moved ? 'is-added' : ''}" data-mvrow="${src}:${p.id}">${cover(p, 'xs')}<div class="info"><h4>${esc(p.title)}</h4><div class="note">Qty ${q} · ${money(p.price * q)}</div></div>${moved ? `<span class="added-wrap"><span class="added">✓ Moved</span><button class="linkbtn" data-sheet="mvback" data-pid="${p.id}" data-acct="${src}">Move back</button></span>` : (p.churchOnly && a.type !== 'church' ? '<span class="note">Church/org only</span>' : `<button class="btn-cart" data-sheet="mv" data-pid="${p.id}" data-acct="${src}">${CART_PLUS}Move to this cart</button>`)}</div>`;
       const hadFocus = root.contains(document.activeElement);
       root.innerHTML = `<button class="sheet-backdrop" data-sheet-close tabindex="-1" aria-label="Close"></button>
         <aside class="sheet" role="dialog" aria-modal="true" aria-labelledby="mvTitle">
