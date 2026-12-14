@@ -6,6 +6,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lifeway account switcher prototype</title>
 <meta name="claude:search" content="A clickable prototype of an online Christian bookstore with a header account switcher. Shoppers switch between a personal account and church accounts, each with its own cart, move items between carts, and check out. Styled like a retail e-commerce site with a yellow promo bar, product grid, shopping cart, and order summary, plus a hidden test-control panel for usability sessions.">
+<script>
+  window.__faCheck = function () {
+    var n = 0, t = setInterval(function () {
+      n++;
+      var probe = document.getElementById('faProbe');
+      var c = probe ? getComputedStyle(probe, '::before').content : 'none';
+      if (document.querySelector('svg.svg-inline--fa') || (c && !/^(none|normal|""|'')$/.test(c))) { document.documentElement.classList.add('fa-ready'); clearInterval(t); }
+      if (n > 40) clearInterval(t);
+    }, 100);
+  };
+</script>
+<script src="https://kit.fontawesome.com/bdad0f14a4.js" crossorigin="anonymous" onload="__faCheck()"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
@@ -395,6 +407,23 @@ body.is-login .bar { padding: 20px 24px; }
 .logo img { height: 43px; width: auto; display: block; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo img { filter: invert(1) brightness(1.6); } }
 :root[data-theme="dark"] .logo img { filter: invert(1) brightness(1.6); }
+/* Font Awesome (Lifeway kit) with inline SVG fallback */
+.ic { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+html:not(.fa-ready) .ic > i { display: none; }
+html.fa-ready .ic > [data-fb] { display: none; }
+.cart-btn .ic > i { font-size: 26px; }
+.avatar .ic > i { font-size: 15px; }
+.menu-head .avatar .ic > i, .mvp-head .avatar .ic > i { font-size: 18px; }
+.switch-card .avatar .ic > i, .shopping-for .avatar .ic > i, .who-opt .avatar .ic > i { font-size: 15px; }
+.gbar .ic > i { font-size: 24px; }
+.secure .ic > i, .toast .ic > i { font-size: 20px; }
+.trash .ic > i, .search .ic > i { font-size: 18px; }
+.btn-cart .ic > i, .addbtn .ic > i, .os-btn .ic > i { font-size: 16px; }
+.cs-select .ic > i, .chev .ic > i, .acct-btn .ic > i { font-size: 12px; }
+.ship-note .ic > i, .facet .ic > i, .viewtoggle .ic > i, .mvp-foot .ic > i { font-size: 13px; }
+.toast .ic { margin-top: 2px; }
+.gbar .cs-select svg, .gbar .cs-select .ic { width: 12px; height: 12px; }
+
 /* Secure checkout header */
 .secure { display: none; flex: 1; justify-content: center; align-items: center; gap: 10px; font-size: 24px; font-weight: 600; }
 .secure svg { width: 22px; height: 22px; }
@@ -496,15 +525,16 @@ body.is-checkout .bar { padding: 20px 24px; }
 </style>
 </head>
 <body>
+<i id="faProbe" class="fa-solid fa-lock" aria-hidden="true" style="position:absolute;left:-9999px;top:0"></i>
 <div class="promo">Free shipping is now available through Equip &amp; Save on eligible orders of $100 or more. <u>Learn More</u></div>
 <header class="site">
   <div class="blanket" id="blanket" hidden></div>
   <div class="bar">
     <button class="logo" id="logo" aria-label="Lifeway home"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJMYXllcl8xIiB2aWV3Qm94PSIwIDAgMjk5LjEyIDg0LjAxIj48ZGVmcz48c3R5bGU+LmNscy0xe2ZpbGw6IzQzNDI0NH08L3N0eWxlPjwvZGVmcz48cGF0aCBkPSJNMjM0Ljc1IDIwLjd2My43M2MtMi40NC0yLjQ0LTUuNTItNC41LTEyLjQ2LTQuNjItMTEuNy0uMjItMjEuNSA5LjM3LTIxLjU4IDIyLjYxLS4wOCAxMi40NiA5LjUxIDIyLjYxIDIxLjU4IDIyLjQ4IDYuOTQtLjA3IDkuODktMi4wNiAxMi40Ni00LjYzbC4wNSAzLjUyaDExLjY2VjIwLjdoLTExLjcxWk0yMjMuNyA1NC4xYy02LjY4LjEzLTExLjMxLTUuMTQtMTEuNDMtMTEuNjktLjEzLTYuNjggNC44OC0xMS44MiAxMS40My0xMS44MiA2LjI5IDAgMTEuNjkgNC40OSAxMS42OSAxMS42OXMtNC44OCAxMS42OS0xMS42OSAxMS44MlpNMCA2My43NmgzNC45NWwtLjAxLTExLjc4SDEyLjg1bC4wMi00OS43OEgwdjYxLjU2ek02My4wNiAyMi4yNnYtMi45OEM2My4wNiA3LjAxIDY5LjM3IDAgODEuMDMgMGg0LjkxdjEwLjY5aC0yLjYzYy02LjU3IDAtOC42OCAzLjU5LTguNzcgOC41bC4wMyAxLjQxSDg2djExLjc2SDc0LjU2djMxLjM5SDYzLjA1VjMxLjJNMTg3LjcgMjAuNjJoMTMuMTFsLTE1LjIzIDQzLjEyaC0xMC4zNGwtOC44Ny0yNy45OC04LjU4IDI3Ljk4aC0xMC4zNWwtMTUuNjktNDMuMTJoMTMuMTFsOC4xMyAyNi4zMiA4LjIxLTI2LjMyaDEwLjE2bDguMjIgMjYuMzIgOC4xMi0yNi4zMnpNMjU3Ljc5IDg0LjAxbDEwLjk0LTI0LjIxLTE2Ljg5LTM5LjE0aDEyLjc3bDEwLjYxIDI0LjUgMTAuOTItMjQuNTQgMTIuOTguMDMtMjguMjcgNjMuMzZoLTEzLjA2ek0xMzEuNzEgNDYuNTZjLjA4LTEuMTMuMTYtMi4yNi4xNi0zLjIzIDAtMTIuMjktNi42My0yMy41Mi0yMS4xLTIzLjUyLTEyLjYxIDAtMjEuNDIgMTAuMTktMjEuNDIgMjIuNTV2LjE2YzAgMTMuMjYgOS42MiAyMi4zOSAyMi42NCAyMi4zOSA3LjU2IDAgMTMuMjQtMi44NiAxNy4yNi03LjU3bC02LjY3LTYuNjdjLTMuMzYgMy4xLTYuMzQgNC4zOC0xMC40MyA0LjM4LTUuNSAwLTkuMzgtMi45MS0xMC41OS04LjQ5aDMwLjE1Wm0tMTEuOC03LjY4SDEwMS40Yy45Ny01LjU4IDQuMjgtOS4yMiA5LjM4LTkuMjJzOC40MSAzLjcyIDkuMTMgOS4yMlpNNDMuMDQgMy45OGgxMS42MXYxMS42MUg0My4wNHpNNTQuOTggMzIuMzcgNDMuMTYgMjAuNTVIMzEuOTF2MTEuODJINDMuMnYzMS4zOWgxMS43OFYzMi4zN3pNMjk2LjU2IDU4LjljMCAyLjU2LTIuMDQgNC42NC00LjYgNC42NHMtNC41OC0yLjA3LTQuNTgtNC42NCAyLjAyLTQuNjUgNC41OC00LjY1IDQuNiAyLjA5IDQuNiA0LjY1Wm0tLjgxIDBjMC0yLjExLTEuNjgtMy44My0zLjc4LTMuODNzLTMuNzggMS43Mi0zLjc4IDMuODMgMS42NyAzLjgyIDMuNzggMy44MiAzLjc4LTEuNzEgMy43OC0zLjgyWm0tMy4wNi43MSAxLjE0IDEuNTloLTEuMDZsLTEuMDktMS41NGgtLjMxdjEuNTRoLS45NnYtNC41MmgxLjhjMS4wMiAwIDEuNTEuNzEgMS41MSAxLjQ2IDAgLjg3LS4zOCAxLjMxLTEuMDIgMS40N1ptLTEuMzMtMi4wNXYxLjNoLjcyYy40OSAwIC42OC0uMzcuNjgtLjY2cy0uMi0uNjQtLjY2LS42NGgtLjc1WiIgY2xhc3M9ImNscy0xIi8+PC9zdmc+" alt="Lifeway" width="153" height="43"></button>
     <div class="search" aria-hidden="true"><span>Search by keyword, title, author, ISBN, etc.</span>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></div>
+      <span class="ic"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><svg data-fb width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span></div>
     <div class="acct-login-title">Account Log In</div>
-    <div class="secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Secure Checkout</div>
+    <div class="secure"><span class="ic"><i class="fa-solid fa-lock" aria-hidden="true"></i><svg data-fb viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>Secure Checkout</div>
     <div class="acct-wrap">
       <button class="acct-btn" id="acctBtn" aria-haspopup="true" aria-expanded="false" aria-controls="acctMenu"></button>
       <div class="menu" id="acctMenu" hidden></div>
@@ -521,16 +551,17 @@ body.is-checkout .bar { padding: 20px 24px; }
 
 <script>
 (function () {
-  const CHURCH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2v4M10 4h4"/><path d="M5 21V12l7-6 7 6v9"/><path d="M3 21h18"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></svg>';
-  const PERSON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5.5 7-5.5s5.8 1.9 7 5.5"/></svg>';
-  const CHEV_SVG = '<svg class="chev-d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-  const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>';
-  const CART_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l2.4 12h11.2L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/><path d="M13 8.5v4M11 10.5h4"/></svg>';
-  const TRUCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6" cy="17.5" r="1.8" fill="var(--surface)"/><circle cx="17" cy="17.5" r="1.8" fill="var(--surface)"/></svg>';
-  const LOCK = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
-  const TRASH = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zM6 8h12l-1 13H7z"/></svg>';
-  const CHEV_THIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-  const CART_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l2.4 12h11.2L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>';
+  const IC = (fa, svg) => `<span class="ic"><i class="${fa}" aria-hidden="true"></i>${svg.replace('<svg ', '<svg data-fb ')}</span>`;
+  const CHURCH_SVG = IC('fa-solid fa-church', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2v4M10 4h4"/><path d="M5 21V12l7-6 7 6v9"/><path d="M3 21h18"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></svg>');
+  const PERSON_SVG = IC('fa-solid fa-user', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5.5 7-5.5s5.8 1.9 7 5.5"/></svg>');
+  const CHEV_SVG = IC('fa-solid fa-chevron-down', '<svg class="chev-d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>');
+  const CHEVRON = IC('fa-solid fa-chevron-down', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>');
+  const CART_PLUS = IC('fa-solid fa-cart-plus', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h3l2.4 12h11.2L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/><path d="M13 8.5v4M11 10.5h4"/></svg>');
+  const TRUCK = IC('fa-solid fa-truck-fast', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h11v10H2zM13 9h4l4 4v3h-8z"/><circle cx="6" cy="17.5" r="1.8" fill="var(--surface)"/><circle cx="17" cy="17.5" r="1.8" fill="var(--surface)"/></svg>');
+  const LOCK = IC('fa-solid fa-lock', '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>');
+  const TRASH = IC('fa-regular fa-trash-can', '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zM6 8h12l-1 13H7z"/></svg>');
+  const CHEV_THIN = IC('fa-solid fa-chevron-down', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>');
+  const CART_SVG = IC('fa-solid fa-cart-shopping', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l2.4 12h11.2L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>');
 
   const ALL_ACCOUNTS = [
     { id: 'me', name: 'Joseph Croasdaile', short: 'Joseph Croasdaile', type: 'personal', initials: 'JC', label: 'Personal account' },
@@ -648,8 +679,8 @@ body.is-checkout .bar { padding: 20px 24px; }
       <ul>${isChurch ? L('Addresses') + L('Payment Methods') + L('Staff') : L('Profile') + L('Addresses') + L('Payment Methods')}</ul>
       <h3>Switch account</h3>
       ${switchOpts}
-      <div class="mvp-foot"><span class="who"><a href="#" data-noop>Joseph Croasdaile <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></a><small>Signed in</small></span>
-        <a href="#" class="signout" data-signout aria-label="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg><span aria-hidden="true">Sign<br>out</span></a></div>`;
+      <div class="mvp-foot"><span class="who"><a href="#" data-noop>Joseph Croasdaile <span class="ic"><i class="fa-solid fa-pen" aria-hidden="true"></i><svg data-fb viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></span></a><small>Signed in</small></span>
+        <a href="#" class="signout" data-signout aria-label="Sign out"><span class="ic"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><svg data-fb viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg></span><span aria-hidden="true">Sign<br>out</span></a></div>`;
   }
   function setMenu(open) {
     const menu = document.getElementById('acctMenu');
@@ -745,7 +776,7 @@ body.is-checkout .bar { padding: 20px 24px; }
     const m = String(text).match(/^(.+?[.!?])\s+([\s\S]+)$/);
     const head = m ? m[1] : text, body = m ? m[2] : '';
     const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status');
-    el.innerHTML = `<svg class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7.5h.01"/></svg>
+    el.innerHTML = `<span class="ic"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><svg data-fb class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7.5h.01"/></svg></span>
       <div class="tc"><div class="th">${esc(head)}</div>${body ? `<div class="tp">${esc(body)}</div>` : ''}${opts.action ? `<button class="act">${esc(opts.action)}</button>` : ''}</div>`;
     wrap.appendChild(el);
     const close = () => { el.remove(); };
@@ -773,7 +804,7 @@ body.is-checkout .bar { padding: 20px 24px; }
     const blocked = p.churchOnly && a.type !== 'church';
     const inLine = state.carts[state.active].find(l => l.pid === p.id);
     const stars = p.rating ? `<div class="stars" aria-label="Rated ${p.rating} out of 5, ${p.reviews} reviews"><span aria-hidden="true">${'★'.repeat(Math.round(p.rating))}${'☆'.repeat(5 - Math.round(p.rating))}</span><span>(${p.reviews})</span></div>` : '';
-    const ICON = t => /session/.test(t) ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c.8-3.2 3.2-5 6-5s5.2 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.5c2.6-.4 4.8 1.2 5.5 4"/></svg>';
+    const ICON = t => /session/.test(t) ? IC('fa-regular fa-calendar', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>') : IC('fa-solid fa-user-group', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c.8-3.2 3.2-5 6-5s5.2 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.5c2.6-.4 4.8 1.2 5.5 4"/></svg>');
     return `<article class="ptile">
       <div class="art">${IMG[p.id] ? `<img src="${IMG[p.id]}" alt="">` : cover(p)}</div>
       <div class="tinfo">
@@ -869,7 +900,7 @@ body.is-checkout .bar { padding: 20px 24px; }
         <section>
           <div class="cart-head"><div><h1 class="cart-title">Shopping Cart <small>(${items(n)})</small></h1>
             <p class="ship-note">Items marked ${TRUCK} Free Shipping ship for free on orders over $100 <span class="qmark" aria-hidden="true">?</span></p></div>
-            <div class="viewtoggle" aria-hidden="true"><span class="vt-full">Full <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></span><span class="vt-compact">Compact <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></span></div></div>
+            <div class="viewtoggle" aria-hidden="true"><span class="vt-full">Full <span class="ic"><i class="fa-solid fa-expand" aria-hidden="true"></i><svg data-fb viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></span></span><span class="vt-compact">Compact <span class="ic"><i class="fa-solid fa-compress" aria-hidden="true"></i><svg data-fb viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></span></span></div></div>
           ${cart.length ? `<div class="gbar">${TRUCK}Shipping <small>(${items(n)})</small>${others().length && cart.length > 1 ? moveControl(null, 'all') : ''}</div>${lines}`
             : `<div class="empty"><p><b>${a.type === 'guest' ? 'Your' : esc(a.short) + '’s'} cart is empty.</b></p><button class="btn btn-gold" data-go="shop">Continue shopping</button></div>`}
           ${settings.cartOption === 2 && pc && count(pc) ? `<p class="mv-link-wrap"><button class="linkbtn" data-move-sheet>Move items from another cart</button> <span class="note">(${items(count(pc))} in ${esc(cartPossessive(pc))})</span></p>` : ''}
@@ -1284,7 +1315,7 @@ body.is-checkout .bar { padding: 20px 24px; }
     el.setAttribute('aria-hidden', String(!(show && !state.miniCollapsed)));
     if (!show) { el.innerHTML = ''; return; }
     const subtotal = cart.reduce((t, l) => t + P(l.pid).price * l.qty, 0);
-    el.innerHTML = `<div class="mini-card"><div class="mini-top"><button class="collapse" data-mini="collapse" aria-label="Hide mini cart"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m15 6-6 6 6 6"/></svg></button>
+    el.innerHTML = `<div class="mini-card"><div class="mini-top"><button class="collapse" data-mini="collapse" aria-label="Hide mini cart"><span class="ic"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i><svg data-fb width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m15 6-6 6 6 6"/></svg></span></button>
       <span><b>Subtotal:</b><b>${money(subtotal)}</b></span></div>
       <button class="btn btn-gold" data-go="cart">View Cart</button>
 </div>
