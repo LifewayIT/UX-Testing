@@ -86,7 +86,11 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
     { id: 't4', name: 'Flow 4: Guest checkout with a duplicate',
       say: 'Without signing in, add 6 copies of Bible Studies for Life: Advanced Bible Study - CSB - Winter 2026 to your cart and check out for your church, Mount Zion. You only need 6 copies for this order.',
       setup: 'Logged out on the Bible Studies page. Mount Zion’s cart already has 6 Advanced Bible Study from a previous session.',
-      done: 'Ordering for Mount Zion with exactly 6 copies (the previous-session 6 removed or saved for later in the review sheet). Watch: do they read the duplicate note?' }
+      done: 'Ordering for Mount Zion with exactly 6 copies (the previous-session 6 removed or saved for later in the review sheet). Watch: do they read the duplicate note?' },
+    { id: 't5', name: 'Flow 5: Signed in, change the account at checkout',
+      say: 'Your cart has 10 copies of Explore the Bible: Daily Discipleship Guide for your church, Mount Zion, and 1 copy of Kingdom Authority for yourself. Check out and buy the church’s guides for Mount Zion. Kingdom Authority isn’t for the church.',
+      setup: 'Signed in, shopping for the personal account, on the cart page. The personal cart has 10 Explore the Bible guides and 1 Kingdom Authority. Mount Zion’s cart already has The Forge from a previous visit.',
+      done: 'Ordering for Mount Zion with the 10 guides, and Kingdom Authority not in the order (moved back to the personal cart or saved for later). Watch: do they change the account at checkout Step 1 or switch in the header first? Do they find Move back in the review sheet?' }
   ];
   var base = new URL('index.html', location.href).href;
   var goalBase = new URL('complete.html', location.href).href;
