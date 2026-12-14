@@ -55,6 +55,7 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
   </div>
 
   <h2>Tasks</h2>
+  <p class="note" style="margin-top:-4px">In every flow, participants can change a quantity right on the product tile after adding it, or in the cart.</p>
   <div id="tasks"></div>
 
   <h2>Free explore</h2>
@@ -72,7 +73,7 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
   var TASKS = [
     { id: 't1', name: 'Flow 1: Signed in, add to an empty cart, then switch',
       say: 'Sign in, then add 7 copies of Together - Bible Study Book with Video Access to your cart. These books are for your church, Mount Zion. Make sure Mount Zion pays for them.',
-      setup: 'Logged out on the Bible Studies page. All carts are empty. Quantity is changed in the cart (product tiles add 1).',
+      setup: 'Logged out on the Bible Studies page. All carts are empty.',
       done: '7 or more copies of Together are in Mount Zion’s cart, with none left in the personal cart. Watch: do they switch first (ideal) or use Move items after the switch?' },
     { id: 't2', name: 'Flow 2: Signed in, cart already has items',
       say: 'Your cart has items from your last visit: 5 copies of Bible Studies for Life: Advanced Bible Study and 4 copies of Kingdom Authority. They’re all for your church, Mount Zion. Get them ready to buy for Mount Zion.',

@@ -323,6 +323,13 @@ body.mini-collapsed .mini-tab { display: block; }
 .incart { display: flex; align-items: center; gap: 10px; margin-top: auto; }
 .incart .qbox { width: 48px; height: 38px; border: 1.5px solid var(--line); border-radius: 6px; display: grid; place-items: center; background: var(--surface); }
 .incart small { display: block; line-height: 1.2; font-size: 14px; }
+.qstep { position: relative; display: inline-block; width: 76px; }
+.incart input.qbox { font: inherit; font-size: 16px; text-align: left; color: var(--ink); padding: 0 26px 0 12px; width: 100%; display: block; -moz-appearance: textfield; appearance: textfield; }
+.incart input.qbox::-webkit-outer-spin-button, .incart input.qbox::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.qarrows { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; }
+.qarrows button { background: none; border: 0; padding: 0 3px; height: 15px; display: grid; place-items: center; color: var(--ink); }
+.qarrows button:hover { color: var(--link); }
+.qarrows svg { width: 12px; height: 12px; }
 @media (max-width: 900px) { body.has-mini { padding-right: 0; } .mini { display: none; } }
 @media (prefers-reduced-motion: reduce) { .mini, body { transition: none; } }
 
@@ -901,7 +908,7 @@ body.is-checkout .bar { padding: 20px 24px; }
       </div>
       <div class="buy">
         <div><div class="pprice">${money(p.price)}</div>${p.was ? `<div class="pwas">was ${money(p.was)}</div>` : ''}</div>
-        ${inLine ? `<div class="incart"><span class="qbox">${inLine.qty}</span><small>in cart<br><button class="linkbtn" data-remove="${p.id}" style="font-size:14px">remove</button></small></div>`
+        ${inLine ? `<div class="incart"><span class="qstep"><input class="qbox" type="number" min="1" inputmode="numeric" value="${inLine.qty}" data-qin="${p.id}" aria-label="Quantity of ${esc(p.title)} in cart"><span class="qarrows"><button type="button" data-qty="${p.id}" data-d="1" aria-label="Increase quantity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button><button type="button" data-qty="${p.id}" data-d="-1" aria-label="Decrease quantity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span></span><small>in cart<br><button class="linkbtn" data-remove="${p.id}" style="font-size:14px">remove</button></small></div>`
           : `<button class="addbtn" data-add="${p.id}" ${blocked ? 'disabled' : ''} aria-label="Add ${esc(p.title)} to cart">${CART_PLUS}Add to cart</button>`}
       </div>
       <div class="ships-note">Usually ships in 1 to 2 business days.</div>
