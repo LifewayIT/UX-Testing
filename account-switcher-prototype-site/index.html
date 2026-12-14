@@ -79,7 +79,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .bar { max-width: 1320px; margin: 0 auto; display: flex; align-items: center; gap: 20px; padding: 14px 24px 10px; }
 .logo { font-weight: 800; font-size: 34px; letter-spacing: -0.03em; color: var(--ink); text-decoration: none; line-height: 1; background: none; border: 0; padding: 0; }
 .search { flex: 1; display: flex; align-items: center; border: 1.5px solid var(--line); border-radius: 999px; padding: 9px 18px; color: var(--ink-2); background: var(--surface); min-width: 0; }
-.search span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.search > span:first-child { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.search .ic { flex: none; }
 .acct-wrap { position: relative; z-index: 2; }
 .blanket { position: fixed; inset: 0; background: rgba(38, 38, 38, .15); z-index: 1; }
 .blanket[hidden] { display: none; }
@@ -538,6 +539,8 @@ body.is-checkout .bar { padding: 20px 24px; }
 .toast .th { font-weight: 700; font-size: 16px; line-height: 24px; }
 .toast .tp { font-weight: 500; font-size: 14px; line-height: 20px; }
 .toast .act { background: none; border: 0; padding: 0; margin-top: 4px; align-self: flex-start; color: #fff; font-weight: 700; font-size: 14px; line-height: 20px; text-decoration: underline; text-underline-offset: 3px; }
+.toast.warn { background: #fdb528; color: #414042; }
+.toast.warn .act { color: #414042; }
 .toast .act:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -670,17 +673,24 @@ body.is-checkout .bar { padding: 20px 24px; }
 
   const inCart = (s, acct, id) => s.carts[acct].some(l => l.pid === id);
   const TASKS = {
-    t1: { name: 'Task 1', done: 'Your items are in Mount Zion’s cart. Thanks, that’s everything for this task.', check: s => ['gp', 'together', 'etb'].every(id => inCart(s, 'mz', id) && !inCart(s, 'me', id)), text: 'You’ve added a few items to your cart. Your church needs these items. Buy them for Mount Zion.',
-      setup: s => { s.active = 'me'; s.carts.me = [{ pid: 'gp', qty: 1 }, { pid: 'together', qty: 1 }, { pid: 'etb', qty: 2 }]; s.view = 'shop'; } },
-    t2: { name: 'Task 2', done: 'Your book is in your personal cart. Thanks, that’s everything for this task.', check: s => inCart(s, 'me', 'forge') && !inCart(s, 'mz', 'forge'), text: 'You have items for the church and one item for yourself in the church cart. Buy your item personally.',
-      setup: s => { s.active = 'mz'; s.carts.mz = [{ pid: 'etb', qty: 10 }, { pid: 'grid', qty: 1 }, { pid: 'forge', qty: 1 }]; s.view = 'cart'; } },
-    t3: { name: 'Task 3', done: 'The book is now in Mount Zion’s cart. Thanks, that’s everything for this task.', check: s => inCart(s, 'mz', 'kauth') && !inCart(s, 'me', 'kauth'), text: 'You’re shopping for Mount Zion and remember you added a book to your personal cart earlier. Add it to this order.',
-      setup: s => { s.active = 'mz'; s.carts.mz = [{ pid: 'gp', qty: 10 }]; s.carts.me = [{ pid: 'kauth', qty: 1 }]; s.view = 'shop'; } },
-    t4: { name: 'Task 4', done: 'You signed in and your items are in Mount Zion’s order. Thanks, that’s everything for this task.', check: s => s.active !== 'guest' && (s.guestAdded || []).length > 0 && s.guestAdded.every(id => inCart(s, 'mz', id)), text: 'Without signing in, add a few items and go to checkout. Sign in, then buy them for Mount Zion.',
-      setup: s => { s.active = 'guest'; s.carts.mz = [{ pid: 'bsfladv', qty: 2 }]; s.carts.me = [{ pid: 'titus', qty: 1 }]; s.view = 'shop'; } },
-    t5: { name: 'Task 5', done: 'Together, from your personal cart, is in Mount Zion’s order. Thanks, that’s everything for this task.', check: s => s.active !== 'guest' && inCart(s, 'mz', 'forge') && inCart(s, 'mz', 'together'), text: 'Check out for Mount Zion. While you’re checking out, also buy Together, the Bible study you left in your personal cart last week.',
-      setup: s => { s.active = 'guest'; s.carts.guest = [{ pid: 'forge', qty: 1 }]; s.carts.mz = [{ pid: 'etb', qty: 10 }]; s.carts.me = [{ pid: 'together', qty: 1 }, { pid: 'titus', qty: 1 }]; s.view = 'cart'; } }
+    t1: { name: 'Flow 1', title: 'Signed in, add to an empty cart, then switch', done: 'Your 7 copies of Together are in Mount Zion’s cart. Thanks, that’s everything for this task.',
+      check: s => s.active !== 'guest' && qtyIn(s, 'mz', 'together') >= 7 && !inCart(s, 'me', 'together'),
+      text: 'Sign in, then add 7 copies of Together - Bible Study Book with Video Access to your cart. These books are for your church, Mount Zion. Make sure Mount Zion pays for them.',
+      setup: s => { s.active = 'guest'; s.view = 'shop'; } },
+    t2: { name: 'Flow 2', title: 'Signed in, cart already has items', done: 'Your items are in Mount Zion’s cart. Thanks, that’s everything for this task.',
+      check: s => qtyIn(s, 'mz', 'bsfladv') >= 5 && qtyIn(s, 'mz', 'kauth') >= 4 && !inCart(s, 'me', 'bsfladv') && !inCart(s, 'me', 'kauth'),
+      text: 'Your cart has items from your last visit: 5 copies of Bible Studies for Life: Advanced Bible Study and 4 copies of Kingdom Authority. They’re all for your church, Mount Zion. Get them ready to buy for Mount Zion.',
+      setup: s => { s.active = 'me'; s.carts.me = [{ pid: 'bsfladv', qty: 5 }, { pid: 'kauth', qty: 4 }]; s.view = 'shop'; } },
+    t3: { name: 'Flow 3', title: 'Guest adds to cart, then signs in (duplicate)', done: 'You have one copy of The Gospel Project in your cart. Thanks, that’s everything for this task.',
+      check: s => s.active === 'me' && (s.guestAdded || []).includes('gp') && qtyIn(s, 'me', 'gp') === 1,
+      text: 'Without signing in, add The Gospel Project for Adults: Personal Study Guide to your cart, then sign in. You only need one copy.',
+      setup: s => { s.active = 'guest'; s.carts.me = [{ pid: 'gp', qty: 1 }]; s.view = 'shop'; } },
+    t4: { name: 'Flow 4', title: 'Guest checkout with a duplicate', done: 'Mount Zion’s order has the 6 copies you need. Thanks, that’s everything for this task.',
+      check: s => s.active === 'mz' && (s.guestAdded || []).includes('bsfladv') && qtyIn(s, 'mz', 'bsfladv') === 6,
+      text: 'Without signing in, add 6 copies of Bible Studies for Life: Advanced Bible Study - CSB - Winter 2026 to your cart and check out for your church, Mount Zion. You only need 6 copies for this order.',
+      setup: s => { s.active = 'guest'; s.carts.mz = [{ pid: 'bsfladv', qty: 6 }]; s.view = 'shop'; } }
   };
+  const qtyIn = (s, acct, id) => { const l = s.carts[acct].find(x => x.pid === id); return l ? l.qty : 0; };
   let state, undoStack = [], openPop = null, toastTimers = new Map();
   const params = new URLSearchParams(location.search);
   let settings = { churches: params.get('churches') === '2' ? 2 : 1, showTask: params.get('banner') === '1', cartOption: params.get('option') === '1' ? 1 : 2, step1Auto: params.get('step1optin') !== '1' };
@@ -849,9 +859,10 @@ body.is-checkout .bar { padding: 20px 24px; }
     wrap.innerHTML = '';
     const m = String(text).match(/^(.+?[.!?])\s+([\s\S]+)$/);
     const head = m ? m[1] : text, body = m ? m[2] : '';
-    const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status');
+    const el = document.createElement('div'); el.className = 'toast' + (opts.warn ? ' warn' : ''); el.setAttribute('role', opts.warn ? 'alert' : 'status');
     el.innerHTML = `<span class="ic"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><svg data-fb class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7.5h.01"/></svg></span>
       <div class="tc"><div class="th">${esc(head)}</div>${body ? `<div class="tp">${esc(body)}</div>` : ''}${opts.action ? `<button class="act">${esc(opts.action)}</button>` : ''}</div>`;
+    if (opts.warn) { const fi = el.querySelector('i'); if (fi) fi.className = 'fa-solid fa-triangle-exclamation'; }
     wrap.appendChild(el);
     const close = () => { el.remove(); };
     if (opts.action) el.querySelector('.act').onclick = () => { close(); opts.onAction(); };
@@ -1479,9 +1490,14 @@ body.is-checkout .bar { padding: 20px 24px; }
     if ('checkoutSignin' in d) { record('Signed in at checkout'); state.pick = 'me'; return go('who'); }
     if ('loginSubmit' in d) {
       if (state.loginFrom === 'checkout') { record('Signed in at checkout'); state.pick = 'me'; return go('who'); }
-      const g = state.carts.guest; state.carts.guest = []; g.forEach(l => putInto(state.carts.me, l.pid, l.qty)); state.active = 'me';
-      record('Signed in from header' + (g.length ? ' (guest items to personal cart)' : ''));
-      toast('Signed in. Now shopping for Joseph Croasdaile.'); return go(state.returnView || 'shop');
+      const g = state.carts.guest; state.carts.guest = []; const dups = [];
+      g.forEach(l => { const ex = state.carts.me.find(x => x.pid === l.pid); if (ex) { ex.qty += l.qty; dups.push({ p: P(l.pid), qty: ex.qty }); } else state.carts.me.push({ ...l }); });
+      state.active = 'me';
+      record('Signed in from header' + (g.length ? ' (guest items to personal cart)' : '') + (dups.length ? `; duplicate: ${dups.map(d => d.p.title).join(', ')}` : ''));
+      if (dups.length === 1) toast(`You already had “${dups[0].p.title}” in your personal cart. Quantity is now ${dups[0].qty}.`, { warn: true, action: 'View cart', onAction: () => go('cart') });
+      else if (dups.length > 1) toast(`${items(dups.length)} you added were already in your personal cart. Their quantities were combined.`, { warn: true, action: 'View cart', onAction: () => go('cart') });
+      else toast('Signed in. Now shopping for Joseph Croasdaile.');
+      return go(state.returnView || 'shop');
     }
     if (d.pick) { state.pick = d.pick; return render(); }
     if ('whoContinue' in d) return continueWho();

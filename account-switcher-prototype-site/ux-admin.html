@@ -70,26 +70,22 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
 <script>
 (function () {
   var TASKS = [
-    { id: 't1', name: 'Task 1: Move items to the church cart',
-      say: 'You’ve added a few items to your cart. Your church needs these items. Buy them for Mount Zion.',
-      setup: 'Signed in, shopping for the personal account on the Bible Studies page. The personal cart has The Gospel Project Personal Study Guide, Together, and 2 Explore the Bible Daily Discipleship Guides.',
-      done: 'All three items are in Mount Zion’s cart, with none left in the personal cart.' },
-    { id: 't2', name: 'Task 2: Move a personal item out of the church cart',
-      say: 'You have items for the church and one item for yourself in the church cart. Buy your item personally.',
-      setup: 'Signed in, shopping for Mount Zion, on the cart page. Mount Zion’s cart has 10 Explore the Bible guides, a Ministry Grid subscription (church/org only), and The Forge.',
-      done: 'The Forge is in the personal cart and out of Mount Zion’s cart.' },
-    { id: 't3', name: 'Task 3: Bring an item over from the previous cart',
-      say: 'You’re shopping for Mount Zion and remember you added a book to your personal cart earlier. Add it to this order.',
-      setup: 'Signed in, shopping for Mount Zion on the Bible Studies page. The personal cart has Kingdom Authority. Defaults to Option 2 (move-items sheet); use the option setting to compare Option 1 (section).',
-      done: 'Kingdom Authority is in Mount Zion’s cart.' },
-    { id: 't4', name: 'Task 4: Guest signs in at checkout',
-      say: 'Without signing in, add a few items and go to checkout. Sign in, then buy them for Mount Zion.',
-      setup: 'Logged out on the Bible Studies page. Mount Zion’s cart has 2 Advanced Bible Studies and the personal cart has The Titus Ten, from a previous session.',
-      done: 'After signing in, every item added as a guest is in Mount Zion’s order (chosen in the “Who is this order for?” modal).' },
-    { id: 't5', name: 'Task 5: Add from the review sheet',
-      say: 'Check out for Mount Zion. While you’re checking out, also buy Together, the Bible study you left in your personal cart last week.',
-      setup: 'Logged out on the cart page with The Forge in the guest cart. Mount Zion’s cart has 10 Explore the Bible guides; the personal cart has Together and The Titus Ten.',
-      done: 'After signing in for Mount Zion, Together has been added from the review sheet.' }
+    { id: 't1', name: 'Flow 1: Signed in, add to an empty cart, then switch',
+      say: 'Sign in, then add 7 copies of Together - Bible Study Book with Video Access to your cart. These books are for your church, Mount Zion. Make sure Mount Zion pays for them.',
+      setup: 'Logged out on the Bible Studies page. All carts are empty. Quantity is changed in the cart (product tiles add 1).',
+      done: '7 or more copies of Together are in Mount Zion’s cart, with none left in the personal cart. Watch: do they switch first (ideal) or use Move items after the switch?' },
+    { id: 't2', name: 'Flow 2: Signed in, cart already has items',
+      say: 'Your cart has items from your last visit: 5 copies of Bible Studies for Life: Advanced Bible Study and 4 copies of Kingdom Authority. They’re all for your church, Mount Zion. Get them ready to buy for Mount Zion.',
+      setup: 'Signed in, shopping for the personal account on the Bible Studies page. The personal cart has 5 Advanced Bible Study and 4 Kingdom Authority.',
+      done: 'Both items are in Mount Zion’s cart and out of the personal cart. Watch: Move all to vs. per-item move to vs. switching first and using Move items.' },
+    { id: 't3', name: 'Flow 3: Guest adds to cart, then signs in (duplicate)',
+      say: 'Without signing in, add The Gospel Project for Adults: Personal Study Guide to your cart, then sign in. You only need one copy.',
+      setup: 'Logged out on the Bible Studies page. The personal cart already has 1 copy of The Gospel Project from a previous session, so signing in shows a duplicate warning toast.',
+      done: 'Signed in with exactly 1 copy of The Gospel Project in the personal cart. Watch: do they notice the warning toast and fix the quantity?' },
+    { id: 't4', name: 'Flow 4: Guest checkout with a duplicate',
+      say: 'Without signing in, add 6 copies of Bible Studies for Life: Advanced Bible Study - CSB - Winter 2026 to your cart and check out for your church, Mount Zion. You only need 6 copies for this order.',
+      setup: 'Logged out on the Bible Studies page. Mount Zion’s cart already has 6 Advanced Bible Study from a previous session.',
+      done: 'Ordering for Mount Zion with exactly 6 copies (the previous-session 6 removed or saved for later in the review sheet). Watch: do they read the duplicate note?' }
   ];
   var base = new URL('index.html', location.href).href;
   var goalBase = new URL('complete.html', location.href).href;
