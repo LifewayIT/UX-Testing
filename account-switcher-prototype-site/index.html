@@ -513,7 +513,11 @@ body.is-checkout .bar { padding: 20px 24px; }
 .sh-saved { font-size: 14px; color: var(--ink-2); margin: 8px 0 0; }
 .sh-saved:empty { display: none; }
 .sh-saved .linkbtn { font-size: 14px; }
-#sheetRoot:has(.sheet) + .toasts { bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
+#sheetRoot:has(.sheet) + .toasts { top: auto; bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
+body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-area-inset-top, 0px)); }
+.toasts .toast { justify-self: center; }
+.empty-move { margin: -6px 0 16px; color: var(--ink-2); }
+.empty-acts { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 
 /* Review sheet */
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.38); z-index: 50; border: 0; padding: 0; cursor: default; }
@@ -539,7 +543,7 @@ body.is-checkout .bar { padding: 20px 24px; }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
 
 /* Toasts */
-.toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 10px; z-index: 60; width: min(680px, calc(100vw - 32px)); }
+.toasts { position: fixed; left: 50%; transform: translateX(-50%); top: calc(156px + env(safe-area-inset-top, 0px)); display: grid; gap: 10px; z-index: 60; width: min(680px, calc(100vw - 32px)); }
 .toast { background: #0076c0; color: #fff; border-radius: 4px; padding: 12px 16px; display: flex; align-items: flex-start; gap: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.10), 0 3px 15px rgba(0,0,0,.20); animation: rise .22s ease-out; width: fit-content; max-width: 100%; justify-self: center; }
 .toast .ti { width: 20px; height: 20px; flex: none; margin-top: 2px; }
 .toast .tc { display: flex; flex-direction: column; gap: 0; min-width: 0; }
@@ -803,6 +807,14 @@ body.is-checkout .bar { padding: 20px 24px; }
     setMenu(false);
     const a = A(id);
     record(`Switched to ${a.short} (left ${n} in ${A(prev).short})`);
+    if (n > 0 && state.view === 'cart' && a.type !== 'guest') {
+      state.prevAcct = prev;
+      record('Switched on the cart page: opened move items automatically');
+      toast(`Now shopping for ${a.short}. ${cartPossessive(prev, true)} has ${items(n)}.`);
+      if (settings.cartOption === 2) { state.moveSheet = true; state.mvDone = {}; }
+      else { state.open[prev] = true; state.flash = 'other-' + prev; }
+      return go('cart');
+    }
     if (n === 0) toast(`Now shopping for ${a.short}.`);
     else toast(`Now shopping for ${a.short}. ${cartPossessive(prev, true)} has ${items(n)}.`, {
       action: 'Move items', onAction: () => { record('Tapped Move items'); state.prevAcct = prev; if (settings.cartOption === 2) { state.moveSheet = true; state.mvDone = {}; return go('cart'); } state.open[prev] = true; state.flash = 'other-' + prev; go('cart'); }
@@ -995,8 +1007,10 @@ body.is-checkout .bar { padding: 20px 24px; }
             <p class="ship-note">Items marked ${TRUCK} Free Shipping ship for free on orders over $100 <span class="qmark" aria-hidden="true">?</span></p></div>
             <div class="viewtoggle" aria-hidden="true"><span class="vt-full">Full <span class="ic"><i class="fa-solid fa-expand" aria-hidden="true"></i><svg data-fb viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></span></span><span class="vt-compact">Compact <span class="ic"><i class="fa-solid fa-compress" aria-hidden="true"></i><svg data-fb viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></span></span></div></div>
           ${cart.length ? `<div class="gbar">${TRUCK}Shipping <small>(${items(n)})</small>${others().length && cart.length > 1 ? moveControl(null, 'all') : ''}</div>${lines}`
-            : `<div class="empty"><p><b>${a.type === 'guest' ? 'Your' : esc(a.short) + '’s'} cart is empty.</b></p><button class="btn btn-gold" data-go="shop">Continue shopping</button></div>`}
-          ${settings.cartOption === 2 && pc && count(pc) ? `<p class="mv-link-wrap"><button class="linkbtn" data-move-sheet>Move items from another cart</button> <span class="note">(${items(count(pc))} in ${esc(cartPossessive(pc))})</span></p>` : ''}
+            : (a.type !== 'guest' && pc && count(pc)
+              ? `<div class="empty"><p><b>${esc(a.short)}’s cart is empty.</b></p><p class="empty-move">${esc(cartPossessive(pc, true))} has ${items(count(pc))}.</p><div class="empty-acts">${settings.cartOption === 2 ? '<button class="btn btn-gold" data-move-sheet>Move items to this cart</button>' : `<button class="btn btn-gold" data-empty-open="${pc}">Move items to this cart</button>`}<button class="btn btn-outline" data-go="shop">Continue shopping</button></div></div>`
+              : `<div class="empty"><p><b>${a.type === 'guest' ? 'Your' : esc(a.short) + '’s'} cart is empty.</b></p><button class="btn btn-gold" data-go="shop">Continue shopping</button></div>`)}
+          ${settings.cartOption === 2 && cart.length && pc && count(pc) ? `<p class="mv-link-wrap"><button class="linkbtn" data-move-sheet>Move items from another cart</button> <span class="note">(${items(count(pc))} in ${esc(cartPossessive(pc))})</span></p>` : ''}
           ${savedSection}
           ${otherSections}
         </section>
@@ -1511,6 +1525,7 @@ body.is-checkout .bar { padding: 20px 24px; }
     if ('sheetCart' in d) { state.sheetOpen = false; record('Left checkout to view saved items'); return go('cart'); }
     if (d.secToggle) { const open = t.getAttribute('aria-expanded') !== 'true'; t.setAttribute('aria-expanded', String(open)); const b = document.getElementById(t.getAttribute('aria-controls')); if (b) b.hidden = !open; state.secOpen = state.secOpen || {}; state.secOpen[d.secToggle] = open; return; }
     if (d.coChange) return changeAtCheckout(d.coChange);
+    if (d.emptyOpen) { state.open[d.emptyOpen] = true; state.flash = 'other-' + d.emptyOpen; record('Empty cart: Move items to this cart'); return go('cart'); }
     if ('moveSheet' in d) { state.moveSheet = true; state.mvDone = {}; record('Opened move-items sheet'); return render(); }
     if ('sheetClose' in d && state.moveSheet) { state.moveSheet = false; record('Closed move-items sheet'); return render(); }
     if ('sheetClose' in d) { state.sheetOpen = false; record('Closed review sheet'); return render(); }
