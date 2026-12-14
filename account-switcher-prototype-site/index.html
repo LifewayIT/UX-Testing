@@ -395,7 +395,15 @@ body.is-login .bar { padding: 20px 24px; }
 .addbtn { background: #fdb528; border: 0; border-radius: 999px; padding: 12px 18px; font-weight: 700; font-size: 16px; line-height: 20px; color: #414042; display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
 .addbtn svg { width: 18px; height: 18px; }
 .addbtn[disabled] { opacity: .45; cursor: not-allowed; }
-.perks { display: flex; flex-wrap: wrap; gap: 4px 8px; color: #226826; font-size: 14px; font-weight: 500; }
+.ships-note { font-size: 15px; line-height: 20px; color: var(--ink); }
+.perks { display: flex; flex-direction: column; gap: 8px; color: #226826; font-size: 16px; font-weight: 500; line-height: 20px; }
+.perk { display: flex; align-items: center; gap: 10px; }
+.perk-dollar { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #226826; color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.perk-plus { margin-left: 2px; }
+.perk-truck { flex: none; display: inline-flex; color: #226826; }
+.perk-truck svg { width: 24px; height: 24px; }
+.perk-truck .ic > i { font-size: 20px; }
+.perk .qmark { margin-left: 2px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .perks { color: var(--green); } }
 .cover.img { background: transparent !important; padding: 0; box-shadow: none; display: flex; align-items: center; justify-content: center; }
 .cover.img img { width: 100%; height: 100%; object-fit: contain; }
@@ -819,7 +827,8 @@ body.is-checkout .bar { padding: 20px 24px; }
         ${inLine ? `<div class="incart"><span class="qbox">${inLine.qty}</span><small>in cart<br><button class="linkbtn" data-remove="${p.id}" style="font-size:14px">remove</button></small></div>`
           : `<button class="addbtn" data-add="${p.id}" ${blocked ? 'disabled' : ''} aria-label="Add ${esc(p.title)} to cart">${CART_PLUS}Add to cart</button>`}
       </div>
-      <div class="perks"><span>$ Order savings</span><span>+</span><span>Free shipping eligible</span></div>
+      <div class="ships-note">Usually ships in 1 to 2 business days.</div>
+      <div class="perks"><div class="perk"><span class="perk-dollar" aria-hidden="true">$</span>Order savings <span class="perk-plus" aria-hidden="true">+</span></div><div class="perk"><span class="perk-truck">${TRUCK}</span>Free shipping eligible <span class="qmark" aria-hidden="true">?</span></div></div>
     </article>`;
   }
   function viewShop() {
