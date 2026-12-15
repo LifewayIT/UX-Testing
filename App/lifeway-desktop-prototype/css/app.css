@@ -1072,3 +1072,22 @@ button.strip-ring:hover { background: var(--surface-section); }
 .transcript .chap b { font-weight: 600; }
 /* "Playing" sits before the chevron on a playing session item */
 .ci > .ci-chev { margin-right: 4px; }
+
+/* Round 11: pulsing "playing" dots (session row + "• Playing" label) */
+.play-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); margin: 0 10px 0 8px; opacity: .5; }
+body.is-media-playing .play-dot, body.is-media-playing .live::before { animation: play-pulse 1.4s ease-out infinite; animation-delay: var(--pulse-delay, 0ms); opacity: 1; }
+@keyframes play-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(253,181,40,.7); }
+  70% { box-shadow: 0 0 0 7px rgba(253,181,40,0); }
+  100% { box-shadow: 0 0 0 0 rgba(253,181,40,0); }
+}
+@media (prefers-reduced-motion: reduce) { body.is-media-playing .play-dot, body.is-media-playing .live::before { animation: none; } }
+
+/* Round 12: the dot sits in the same slot as the hover play circle (no extra width → no wrapping) */
+.play-dot-btn { position: absolute; top: 50%; right: 40px; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; z-index: 1; }
+.play-dot-btn .play-dot { margin: 0; }
+.play-dot-btn:hover { background: rgba(253,181,40,.18); }
+.play-dot-btn.is-paused .play-dot { opacity: .5; }
+/* Paused: hovering the row swaps the faded dot for the play circle */
+.sess-head:hover .play-dot-btn.is-paused { opacity: 0; pointer-events: none; }
+.sess-head .play-dot-btn.is-paused ~ .hover-play { z-index: 2; }

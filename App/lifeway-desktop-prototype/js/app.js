@@ -603,6 +603,7 @@
     main.innerHTML = v === 'player' ? renderPlayer() : v === 'workbook' ? renderWorkbook() : v === 'reader' ? renderReader() : v === 'pdf' && state.mainPdf ? renderMainPdf() : renderDetail();
     main.scrollTop = 0;
     if (v === 'player') { bindScrub(); highlightChapter(); }
+    syncPulses();
     if (v === 'pdf') bindPdfScroll('main');
     trackLocation();
     refreshBackBtn();
@@ -681,6 +682,7 @@
         </div>`;
       positionMini();
     }
+    syncPulses();
   }
 
   function positionMini() {
@@ -937,7 +939,7 @@
     const cls = `sess ${isCur ? 'is-current' : ''} ${open ? 'is-open' : ''}`;
     const thumb = `<span class="thumb" style="background:${s.thumb}"></span>`;
     if (!expandable) {
-      return `<li class="${cls}"><button type="button" class="sess-row" data-action="${isLoaded(s) ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${isLoaded(s) ? (state.playing ? 'Pause' : 'Resume') : 'Play'} ${esc(s.title)}">${status}${thumb}${text}<span class="row-play" aria-hidden="true">${isLoaded(s) && state.playing ? I.pause : I.playSm}</span></button></li>`;
+      return `<li class="${cls}"><button type="button" class="sess-row" data-action="${isLoaded(s) ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${isLoaded(s) ? (state.playing ? 'Pause' : 'Resume') : 'Play'} ${esc(s.title)}">${status}${thumb}${text}${isLoaded(s) ? '<span class="play-dot" aria-hidden="true"></span>' : ''}<span class="row-play" aria-hidden="true">${isLoaded(s) && state.playing ? I.pause : I.playSm}</span></button></li>`;
     }
     const more = s.contents.length - MORE_AFTER;
     const moreOpen = it.moreOpen && it.moreOpen.has(s.n);
@@ -945,7 +947,9 @@
     return `<li class="${cls}">
       <div class="sess-head">
         <button type="button" class="sess-row" data-action="toggle-session" data-n="${s.n}" aria-expanded="${open}" aria-controls="sess-${s.n}-items">${status}${thumb}${text}<span class="hover-slot" aria-hidden="true"></span><span class="chev" aria-hidden="true">${I.chevron}</span></button>
-        ${isLoaded(s) ? '' : `<button type="button" class="hover-play" data-action="play-session" data-n="${s.n}" aria-label="Play ${esc(s.title)}">${I.playSm}</button>`}
+        ${isLoaded(s) ? `<button type="button" class="play-dot-btn ${state.playing ? '' : 'is-paused'}" data-action="toggle-play" aria-label="${state.playing ? 'Pause' : 'Resume'} ${esc(s.title)}"><span class="play-dot"></span></button>` : ''}
+        ${!isLoaded(s) ? `<button type="button" class="hover-play" data-action="play-session" data-n="${s.n}" aria-label="Play ${esc(s.title)}">${I.playSm}</button>`
+          : !state.playing ? `<button type="button" class="hover-play" data-action="toggle-play" aria-label="Resume ${esc(s.title)}">${I.playSm}</button>` : ''}
       </div>
       <ul class="ci-list ${moreOpen ? 'show-more' : ''}" id="sess-${s.n}-items" ${open ? '' : 'hidden'}>
         ${videoRow(s)}${s.contents.map((x, i) => contentRow(s, x, i, i >= MORE_AFTER)).join('')}
@@ -1449,6 +1453,7 @@
     if (state.pdf) bindPdfScroll('pane');
     body.scrollTop = state.pdf ? 0 : keep;
     renderPaneFoot();
+    syncPulses();
   }
 
   /* =====================================================================
@@ -1477,7 +1482,17 @@
       updateRing();
     }
   }
+  // Keep every pulsing dot on one shared clock: each new dot gets a negative delay that lines it up with the global phase
+  const PULSE_MS = 1400;
+  function syncPulses(all) {
+    const d = -(performance.now() % PULSE_MS);
+    $$('.play-dot, .live').forEach((el) => {
+      if (all || !el.dataset.ps) { el.style.setProperty('--pulse-delay', d + 'ms'); el.dataset.ps = '1'; }
+    });
+  }
   function renderPlayState() {
+    document.body.classList.toggle('is-media-playing', state.playing); // drives the pulsing "playing" dots
+    syncPulses(true);
     $$('[data-bind="live"]').forEach((el) => (el.textContent = liveLabel()));
     $$('[data-bind="bars"]').forEach((el) => { el.classList.toggle('is-on', state.playing); el.setAttribute('aria-label', state.playing ? 'Audio playing' : 'Paused'); });
     $$('[data-bind="play-ico"]').forEach((el) => (el.innerHTML = state.playing ? I.pause : I.play));
