@@ -684,14 +684,14 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
 
   const inCart = (s, acct, id) => s.carts[acct].some(l => l.pid === id);
   const TASKS = {
-    t1: { name: 'Flow 1', title: 'Signed in, add to an empty cart, then switch', done: 'Your 7 copies of Together are in Mount Zion’s cart. Thanks, that’s everything for this task.',
-      check: s => s.active !== 'guest' && qtyIn(s, 'mz', 'together') >= 7 && !inCart(s, 'me', 'together'),
-      text: 'Sign in, then add 7 copies of Together - Bible Study Book with Video Access to your cart. These books are for your church, Mount Zion. Make sure Mount Zion pays for them.',
+    t1: { name: 'Flow 1', title: 'Signed in, add to an empty cart, then switch', done: 'You’re checking out for Mount Zion with your 7 copies of Together. Thanks, that’s everything for this task.',
+      check: s => s.view === 'checkout' && s.active === 'mz' && qtyIn(s, 'mz', 'together') >= 7 && !inCart(s, 'me', 'together'),
+      text: 'Sign in, then add 7 copies of Together - Bible Study Book with Video Access to your cart. These books are for your church, Mount Zion. Proceed to checkout and make sure Mount Zion pays for them.',
       setup: s => { s.active = 'guest'; s.view = 'shop'; } },
-    t2: { name: 'Flow 2', title: 'Signed in, cart already has items', done: 'Your items are in Mount Zion’s cart. Thanks, that’s everything for this task.',
-      check: s => qtyIn(s, 'mz', 'bsfladv') >= 5 && qtyIn(s, 'mz', 'kauth') >= 4 && !inCart(s, 'me', 'bsfladv') && !inCart(s, 'me', 'kauth'),
-      text: 'Your cart has items from your last visit: 5 copies of Bible Studies for Life: Advanced Bible Study and 4 copies of Kingdom Authority. They’re all for your church, Mount Zion. Get them ready to buy for Mount Zion.',
-      setup: s => { s.active = 'me'; s.carts.me = [{ pid: 'bsfladv', qty: 5 }, { pid: 'kauth', qty: 4 }]; s.view = 'shop'; } },
+    t2: { name: 'Flow 2', title: 'Already shopping for the church', done: 'The 5 Advanced Bible Studies are in Mount Zion’s cart, and Kingdom Authority is still yours. Thanks, that’s everything for this task.',
+      check: s => qtyIn(s, 'mz', 'bsfladv') >= 5 && !inCart(s, 'me', 'bsfladv') && inCart(s, 'me', 'kauth') && !inCart(s, 'mz', 'kauth'),
+      text: 'You’re shopping for Mount Zion. Last week you accidentally added 5 copies of Bible Studies for Life: Advanced Bible Study to your personal cart. They’re for the church. Get them into Mount Zion’s order. Anything else in your personal cart is yours.',
+      setup: s => { s.active = 'mz'; s.carts.mz = [{ pid: 'gp', qty: 10 }]; s.carts.me = [{ pid: 'bsfladv', qty: 5 }, { pid: 'kauth', qty: 1 }]; s.view = 'shop'; } },
     t3: { name: 'Flow 3', title: 'Guest adds to cart, then signs in (duplicate)', done: 'You have one copy of The Gospel Project in your cart. Thanks, that’s everything for this task.',
       check: s => s.active === 'me' && (s.guestAdded || []).includes('gp') && qtyIn(s, 'me', 'gp') === 1,
       text: 'Without signing in, add The Gospel Project for Adults: Personal Study Guide to your cart, then sign in. You only need one copy.',
