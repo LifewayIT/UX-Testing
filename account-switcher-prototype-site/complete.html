@@ -36,11 +36,11 @@ p { margin: 0; font-size: 17px; line-height: 1.5; color: var(--ink-2); }
 (function () {
   var t = new URLSearchParams(location.search).get('task');
   var msgs = {
-    t1: 'Your items are in Mount Zion’s cart.',
-    t2: 'Your book is in your personal cart.',
-    t3: 'The book is now in Mount Zion’s cart.',
-    t4: 'You signed in and your items are in Mount Zion’s order.',
-    t5: 'Together, from your personal cart, is in Mount Zion’s order.'
+    t1: 'Your 7 copies of Together are in Mount Zion’s cart.',
+    t2: 'Your items are in Mount Zion’s cart.',
+    t3: 'You have one copy of The Gospel Project in your cart.',
+    t4: 'Mount Zion’s order has the 6 copies you need.',
+    t5: 'The church’s guides are in Mount Zion’s order, and Kingdom Authority isn’t.'
   };
   if (msgs[t]) document.getElementById('msg').textContent = msgs[t] + ' Thanks, that’s everything for this task. You can return to the testing tool.';
 })();
