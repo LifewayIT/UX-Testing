@@ -552,6 +552,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
 .toast .act { background: none; border: 0; padding: 0; margin-top: 4px; align-self: flex-start; color: #fff; font-weight: 700; font-size: 14px; line-height: 20px; text-decoration: underline; text-underline-offset: 3px; }
 .toast.warn { background: #fdb528; color: #414042; }
 .toast.warn .act { color: #414042; }
+.toast.warn .act:focus-visible { outline-color: #414042; }
 .toast .act:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -821,7 +822,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
     }
     if (n === 0) toast(`Now shopping for ${a.short}.`);
     else toast(`Now shopping for ${a.short}. ${cartPossessive(prev, true)} has ${items(n)}.`, {
-      action: 'Move items', onAction: () => { record('Tapped Move items'); state.prevAcct = prev; if (settings.cartOption === 2) { state.moveSheet = true; state.mvDone = {}; return go('cart'); } state.open[prev] = true; state.flash = 'other-' + prev; go('cart'); }
+      warn: true, action: 'Move items', onAction: () => { record('Tapped Move items'); state.prevAcct = prev; if (settings.cartOption === 2) { state.moveSheet = true; state.mvDone = {}; return go('cart'); } state.open[prev] = true; state.flash = 'other-' + prev; go('cart'); }
     });
     render();
   }
@@ -885,7 +886,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
     const el = document.createElement('div'); el.className = 'toast' + (opts.warn ? ' warn' : ''); el.setAttribute('role', opts.warn ? 'alert' : 'status');
     el.innerHTML = `<span class="ic"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><svg data-fb class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7.5h.01"/></svg></span>
       <div class="tc"><div class="th">${esc(head)}</div>${body ? `<div class="tp">${esc(body)}</div>` : ''}${opts.action ? `<button class="act">${esc(opts.action)}</button>` : ''}</div>`;
-    if (opts.warn) { const fi = el.querySelector('i'); if (fi) fi.className = 'fa-solid fa-triangle-exclamation'; }
+    if (opts.warn) { const fi = el.querySelector('i'); if (fi) fi.className = 'fa-solid fa-triangle-exclamation'; const sv = el.querySelector('svg.ti'); if (sv) sv.innerHTML = '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/>'; }
     wrap.appendChild(el);
     const close = () => { el.remove(); };
     if (opts.action) el.querySelector('.act').onclick = () => { close(); opts.onAction(); };
