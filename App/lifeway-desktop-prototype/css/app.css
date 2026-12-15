@@ -43,7 +43,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
   grid-template-columns: var(--nav-w) 1fr;
   grid-template-rows: var(--top-h) 1fr;
   height: 100vh;
-  min-width: 1200px;
+  min-width: 0; /* no fixed minimum: the layout keeps resizing so the right pane stays visible in small windows */
 }
 .appnav {
   grid-row: 1 / 3;
@@ -76,7 +76,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 }
 .search {
   display: flex; align-items: center; gap: 8px;
-  width: 300px; height: 36px; padding: 0 14px;
+  width: 300px; min-width: 0; flex: 0 1 300px; height: 36px; padding: 0 14px;
   background: var(--surface-section); border-radius: 999px; color: var(--text-2);
 }
 .search-ico { display: flex; }
@@ -1082,6 +1082,14 @@ body.is-media-playing .play-dot, body.is-media-playing .live::before { animation
   100% { box-shadow: 0 0 0 0 rgba(253,181,40,0); }
 }
 @media (prefers-reduced-motion: reduce) { body.is-media-playing .play-dot, body.is-media-playing .live::before { animation: none; } }
+
+/* Round 13: small windows — keep the top bar from overflowing */
+@media (max-width: 900px) {
+  .topbar { padding: 0 12px; gap: 10px; }
+  .topbar-right { gap: 10px; }
+  .topbar .link-btn { display: none; }      /* "Redeem code" */
+  .user span:last-child { display: none; }  /* "John" label; avatar stays */
+}
 
 /* Round 12: the dot sits in the same slot as the hover play circle (no extra width → no wrapping) */
 .play-dot-btn { position: absolute; top: 50%; right: 40px; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; z-index: 1; }

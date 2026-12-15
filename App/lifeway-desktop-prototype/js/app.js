@@ -18,7 +18,9 @@
   const PANE_MIN = 280, PANE_MAX = 720, SMALL_WINDOW = 1250;
   const rangeOf = (w) => (w < 320 ? 'compact' : w <= 480 ? 'medium' : 'wide');
   const isSmall = () => (window.__PREVIEW_W || window.innerWidth) < SMALL_WINDOW; // __PREVIEW_W: scaled preview build only
-  const maxW = () => (isSmall() ? 480 : PANE_MAX);
+  // Very narrow windows (< 900px) cap the pane at 320 so the main view keeps room; under 1250px Wide is unavailable
+  const winW = () => window.__PREVIEW_W || window.innerWidth;
+  const maxW = () => (winW() < 900 ? 320 : isSmall() ? 480 : PANE_MAX);
   const clampW = (w) => Math.round(Math.min(maxW(), Math.max(PANE_MIN, w)));
 
   const TABS = {
@@ -864,8 +866,8 @@
     });
   })();
   window.addEventListener('resize', () => {
-    if (isSmall() && state.paneW > 480) {
-      setPaneW(rangeOf(state.paneW) === 'wide' ? RANGES.medium.def : 480, true);
+    if (state.paneW > maxW()) {
+      setPaneW(rangeOf(state.paneW) === 'wide' ? RANGES.medium.def : maxW(), true);
       syncURL();
     } else applyWidth();
     positionMini();
