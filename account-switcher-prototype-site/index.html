@@ -552,6 +552,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
 .toast .act { background: none; border: 0; padding: 0; margin-top: 4px; align-self: flex-start; color: #fff; font-weight: 700; font-size: 14px; line-height: 20px; text-decoration: underline; text-underline-offset: 3px; }
 .toast.warn { background: #fdb528; color: #414042; }
 .toast.warn .act { color: #414042; }
+.toast.warn .act:focus-visible { outline-color: #414042; }
 .toast .act:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -652,7 +653,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
   const CART_SVG = IC('fa-solid fa-cart-shopping', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l2.4 12h11.2L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>');
 
   const ALL_ACCOUNTS = [
-    { id: 'me', name: 'Joseph Croasdaile', short: 'Joseph Croasdaile', type: 'personal', initials: 'JC', label: 'Personal account' },
+    { id: 'me', name: 'John Doe', short: 'John Doe', type: 'personal', initials: 'JD', label: 'Personal account' },
     { id: 'mz', name: 'Mount Zion Hill Crest Road Baptist Church', short: 'Mount Zion', type: 'church', label: 'Account 8000419275' },
     { id: 'fb', name: 'First Baptist Church of Nashville', short: 'First Baptist Nashville', type: 'church', label: 'Account 8000522640' }
   ];
@@ -684,14 +685,14 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
 
   const inCart = (s, acct, id) => s.carts[acct].some(l => l.pid === id);
   const TASKS = {
-    t1: { name: 'Flow 1', title: 'Signed in, add to an empty cart, then switch', done: 'Your 7 copies of Together are in Mount Zion’s cart. Thanks, that’s everything for this task.',
-      check: s => s.active !== 'guest' && qtyIn(s, 'mz', 'together') >= 7 && !inCart(s, 'me', 'together'),
-      text: 'Sign in, then add 7 copies of Together - Bible Study Book with Video Access to your cart. These books are for your church, Mount Zion. Make sure Mount Zion pays for them.',
+    t1: { name: 'Flow 1', title: 'Signed in, add to an empty cart, then switch', done: 'You’re checking out for Mount Zion with your 7 copies of Together. Thanks, that’s everything for this task.',
+      check: s => s.view === 'checkout' && s.active === 'mz' && qtyIn(s, 'mz', 'together') >= 7 && !inCart(s, 'me', 'together'),
+      text: 'Sign in, then add 7 copies of Together - Bible Study Book with Video Access to your cart. These books are for your church, Mount Zion. Proceed to checkout and make sure Mount Zion pays for them.',
       setup: s => { s.active = 'guest'; s.view = 'shop'; } },
-    t2: { name: 'Flow 2', title: 'Signed in, cart already has items', done: 'Your items are in Mount Zion’s cart. Thanks, that’s everything for this task.',
-      check: s => qtyIn(s, 'mz', 'bsfladv') >= 5 && qtyIn(s, 'mz', 'kauth') >= 4 && !inCart(s, 'me', 'bsfladv') && !inCart(s, 'me', 'kauth'),
-      text: 'Your cart has items from your last visit: 5 copies of Bible Studies for Life: Advanced Bible Study and 4 copies of Kingdom Authority. They’re all for your church, Mount Zion. Get them ready to buy for Mount Zion.',
-      setup: s => { s.active = 'me'; s.carts.me = [{ pid: 'bsfladv', qty: 5 }, { pid: 'kauth', qty: 4 }]; s.view = 'shop'; } },
+    t2: { name: 'Flow 2', title: 'Already shopping for the church', done: 'The 5 Advanced Bible Studies are in Mount Zion’s cart, and Kingdom Authority is still yours. Thanks, that’s everything for this task.',
+      check: s => qtyIn(s, 'mz', 'bsfladv') >= 5 && !inCart(s, 'me', 'bsfladv') && inCart(s, 'me', 'kauth') && !inCart(s, 'mz', 'kauth'),
+      text: 'You’re shopping for Mount Zion. Last week you accidentally added 5 copies of Bible Studies for Life: Advanced Bible Study to your personal cart. They’re for the church. Get them into Mount Zion’s order. Anything else in your personal cart is yours.',
+      setup: s => { s.active = 'mz'; s.carts.mz = [{ pid: 'gp', qty: 10 }]; s.carts.me = [{ pid: 'bsfladv', qty: 5 }, { pid: 'kauth', qty: 1 }]; s.view = 'shop'; } },
     t3: { name: 'Flow 3', title: 'Guest adds to cart, then signs in (duplicate)', done: 'You have one copy of The Gospel Project in your cart. Thanks, that’s everything for this task.',
       check: s => s.active === 'me' && (s.guestAdded || []).includes('gp') && qtyIn(s, 'me', 'gp') === 1,
       text: 'Without signing in, add The Gospel Project for Adults: Personal Study Guide to your cart, then sign in. You only need one copy.',
@@ -772,13 +773,13 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
     const isChurch = a.type === 'church';
     const L = t => `<li><a href="#" data-noop>${t}</a></li>`;
     menu.innerHTML = `
-      <div class="mvp-head">${isChurch ? avatar(a) : '<span class="avatar initials" aria-hidden="true">JC</span>'}<span><small>Shopping for</small><b>${esc(a.name)}</b></span></div>
+      <div class="mvp-head">${isChurch ? avatar(a) : '<span class="avatar initials" aria-hidden="true">JD</span>'}<span><small>Shopping for</small><b>${esc(a.name)}</b></span></div>
       <ul><li><a href="#" class="strong" data-noop>Order History</a></li>${L('Autoship')}${L('Subscriptions')}${L('Digital Library')}${L('Redeem Code')}</ul>
       <h3>${isChurch ? 'Church settings' : 'My settings'}</h3>
       <ul>${isChurch ? L('Addresses') + L('Payment Methods') + L('Staff') : L('Profile') + L('Addresses') + L('Payment Methods')}</ul>
       <h3>Switch account</h3>
       ${switchOpts}
-      <div class="mvp-foot"><span class="who"><a href="#" data-noop>Joseph Croasdaile <span class="ic"><i class="fa-solid fa-pen" aria-hidden="true"></i><svg data-fb viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></span></a><small>Signed in</small></span>
+      <div class="mvp-foot"><span class="who"><a href="#" data-noop>John Doe <span class="ic"><i class="fa-solid fa-pen" aria-hidden="true"></i><svg data-fb viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></span></a><small>Signed in</small></span>
         <a href="#" class="signout" data-signout aria-label="Sign out"><span class="ic"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><svg data-fb viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg></span><span aria-hidden="true">Sign<br>out</span></a></div>`;
   }
   function setMenu(open) {
@@ -821,7 +822,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
     }
     if (n === 0) toast(`Now shopping for ${a.short}.`);
     else toast(`Now shopping for ${a.short}. ${cartPossessive(prev, true)} has ${items(n)}.`, {
-      action: 'Move items', onAction: () => { record('Tapped Move items'); state.prevAcct = prev; if (settings.cartOption === 2) { state.moveSheet = true; state.mvDone = {}; return go('cart'); } state.open[prev] = true; state.flash = 'other-' + prev; go('cart'); }
+      warn: true, action: 'Move items', onAction: () => { record('Tapped Move items'); state.prevAcct = prev; if (settings.cartOption === 2) { state.moveSheet = true; state.mvDone = {}; return go('cart'); } state.open[prev] = true; state.flash = 'other-' + prev; go('cart'); }
     });
     render();
   }
@@ -885,7 +886,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
     const el = document.createElement('div'); el.className = 'toast' + (opts.warn ? ' warn' : ''); el.setAttribute('role', opts.warn ? 'alert' : 'status');
     el.innerHTML = `<span class="ic"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><svg data-fb class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7.5h.01"/></svg></span>
       <div class="tc"><div class="th">${esc(head)}</div>${body ? `<div class="tp">${esc(body)}</div>` : ''}${opts.action ? `<button class="act">${esc(opts.action)}</button>` : ''}</div>`;
-    if (opts.warn) { const fi = el.querySelector('i'); if (fi) fi.className = 'fa-solid fa-triangle-exclamation'; }
+    if (opts.warn) { const fi = el.querySelector('i'); if (fi) fi.className = 'fa-solid fa-triangle-exclamation'; const sv = el.querySelector('svg.ti'); if (sv) sv.innerHTML = '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/>'; }
     wrap.appendChild(el);
     const close = () => { el.remove(); };
     if (opts.action) el.querySelector('.act').onclick = () => { close(); opts.onAction(); };
@@ -1051,7 +1052,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
       <section>
         <h2 class="co-step"><span class="co-dot" aria-hidden="true">✓</span>Ordering For</h2>
         <div class="checkout-card">
-          <p style="margin:0"><b>Hi, Joseph Croasdaile</b></p><p class="note" style="margin:0 0 16px">joseph.croasdaile@lifeway.com</p>
+          <p style="margin:0"><b>Hi, John Doe</b></p><p class="note" style="margin:0 0 16px">john.doe@example.com</p>
           ${forBlock}
         </div>
         <h2 class="co-step muted"><span class="co-dot" aria-hidden="true">✓</span>Delivery Details</h2>
@@ -1075,7 +1076,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
   function viewSignIn() {
     return `${taskBanner()}<div class="checkout-card" style="max-width:560px"><h1>Sign in to check out</h1>
       <p class="note" style="margin:4px 0 0">Sign in to choose who this order is for.</p>
-      <label class="field">Email<input type="email" value="joseph.croasdaile@lifeway.com" readonly></label>
+      <label class="field">Email<input type="email" value="john.doe@example.com" readonly></label>
       <label class="field">Password<input type="password" value="prototype" readonly></label>
       <button class="btn btn-navy" data-checkout-signin style="margin-top:18px">Sign in</button></div>`;
   }
@@ -1085,7 +1086,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
         <h1>Welcome Back!</h1>
         <p class="sub">Sign in and return to Lifeway.com</p>
         <label class="lf-label" for="lgEmail"><span>Email Address<small>(required)</small></span></label>
-        <input id="lgEmail" type="email" value="joseph.croasdaile@lifeway.com" autocomplete="off">
+        <input id="lgEmail" type="email" value="john.doe@example.com" autocomplete="off">
         <div class="lf-label"><label for="lgPw">Password<small>(required)</small></label><a href="#" data-noop>I forgot my password</a></div>
         <input id="lgPw" type="password" value="prototype" autocomplete="off">
         <label class="keep"><input type="checkbox"> Keep me signed in</label>
@@ -1310,7 +1311,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
       root.innerHTML = `<div class="modal-backdrop"></div>
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="whoTitle">
           <h2 id="whoTitle">Who is this order for?</h2>
-          <p class="note" style="margin:0">You’re signed in as Joseph Croasdaile. Choose the account to place this order with.</p>
+          <p class="note" style="margin:0">You’re signed in as John Doe. Choose the account to place this order with.</p>
           <div class="who-list" role="radiogroup" aria-labelledby="whoTitle">
             ${accounts().map(x => `<button class="who-opt ${pick === x.id ? 'on' : ''}" role="radio" aria-checked="${pick === x.id}" data-pick="${x.id}">${avatar(x)}<span><b>${esc(x.name)}</b><small>${x.type === 'personal' ? 'Personal Account' : esc(x.label)}</small></span></button>`).join('')}
             <div class="who-opt add" aria-hidden="true">+ Add new organization</div>
@@ -1543,7 +1544,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
       record('Signed in from header' + (g.length ? ' (guest items to personal cart)' : '') + (dups.length ? `; duplicate: ${dups.map(d => d.p.title).join(', ')}` : ''));
       if (dups.length === 1) toast(`You already had “${dups[0].p.title}” in your personal cart. Quantity is now ${dups[0].qty}.`, { warn: true, action: 'View cart', onAction: () => go('cart') });
       else if (dups.length > 1) toast(`${items(dups.length)} you added were already in your personal cart. Their quantities were combined.`, { warn: true, action: 'View cart', onAction: () => go('cart') });
-      else toast('Signed in. Now shopping for Joseph Croasdaile.');
+      else toast('Signed in. Now shopping for John Doe.');
       return go(state.returnView || 'shop');
     }
     if (d.pick) { state.pick = d.pick; return render(); }
