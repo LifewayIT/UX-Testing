@@ -702,10 +702,10 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
       check: s => s.active === 'me' && (s.guestAdded || []).includes('gp') && qtyIn(s, 'me', 'gp') === 1,
       text: 'Without signing in, add *The Gospel Project for Adults: Personal Study Guide* to your cart, then sign in. You only need one copy.',
       setup: s => { s.active = 'guest'; s.carts.me = [{ pid: 'gp', qty: 1 }]; s.view = 'shop'; } },
-    t4: { group: 'Guest checkout', name: 'Flow 4', title: 'Guest checkout with a duplicate', done: 'Mount Zion’s order has the 6 copies you need. Thanks, that’s everything for this task.',
-      check: s => s.active === 'mz' && (s.guestAdded || []).includes('bsfladv') && qtyIn(s, 'mz', 'bsfladv') === 6,
-      text: 'Without signing in, add 6 copies of *Bible Studies for Life: Advanced Bible Study* to your cart and check out for Mount Zion. You only need 6 copies.',
-      setup: s => { s.active = 'guest'; s.carts.mz = [{ pid: 'bsfladv', qty: 6 }]; s.view = 'shop'; } }
+    t4: { group: 'Guest checkout', name: 'Flow 4', title: 'Check out and add from another cart', done: 'Mount Zion’s order has your 6 Advanced Bible Studies and Together. Thanks, that’s everything for this task.',
+      check: s => s.active === 'mz' && (s.guestAdded || []).includes('bsfladv') && qtyIn(s, 'mz', 'bsfladv') >= 6 && inCart(s, 'mz', 'together'),
+      text: 'Without signing in, add 6 copies of *Bible Studies for Life: Advanced Bible Study* to your cart and check out for Mount Zion. Last week you left *Together* in your personal cart. It’s for the church too, so include it in this order.',
+      setup: s => { s.active = 'guest'; s.carts.me = [{ pid: 'together', qty: 1 }]; s.carts.mz = [{ pid: 'gp', qty: 10 }]; s.view = 'shop'; } }
   };
   const fmtTask = t => esc(t).replace(/\*(.+?)\*/g, '<i>$1</i>');
   const qtyIn = (s, acct, id) => { const l = s.carts[acct].find(x => x.pid === id); return l ? l.qty : 0; };
@@ -1476,7 +1476,8 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
       if (ok && !state.taskDone) {
         record(`TASK COMPLETE: ${TASKS[state.task].name}`);
         const k = state.task;
-        setTimeout(() => { location.href = 'complete.html?task=' + encodeURIComponent(k); }, 1200);
+        // Wait a few seconds so the participant sees the result, and only go if the task is still complete
+        setTimeout(() => { if (state.task === k && TASKS[k].check(state)) location.href = 'complete.html?task=' + encodeURIComponent(k); else record(`Goal redirect canceled: ${TASKS[k].name} no longer complete`); }, 4000);
       }
       if (!ok && state.taskDone) record(`Task no longer complete: ${TASKS[state.task].name} (items moved back)`);
       state.taskDone = ok;

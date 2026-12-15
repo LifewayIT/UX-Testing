@@ -88,10 +88,10 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
       say: 'Without signing in, add *The Gospel Project for Adults: Personal Study Guide* to your cart, then sign in. You only need one copy.',
       setup: 'Logged out on the Bible Studies page. The personal cart already has 1 copy of The Gospel Project from a previous session, so signing in shows a duplicate warning toast.',
       done: 'Signed in with exactly 1 copy of The Gospel Project in the personal cart. Watch: do they notice the warning toast and fix the quantity?' },
-    { id: 't4', group: 'Guest checkout', name: 'Flow 4: Guest checkout with a duplicate',
-      say: 'Without signing in, add 6 copies of *Bible Studies for Life: Advanced Bible Study* to your cart and check out for Mount Zion. You only need 6 copies.',
-      setup: 'Logged out on the Bible Studies page. Mount Zion’s cart already has 6 Advanced Bible Study from a previous session.',
-      done: 'Ordering for Mount Zion with exactly 6 copies (the previous-session 6 removed or saved for later in the review sheet). Watch: do they read the duplicate note?' }
+    { id: 't4', group: 'Guest checkout', name: 'Flow 4: Check out and add from another cart',
+      say: 'Without signing in, add 6 copies of *Bible Studies for Life: Advanced Bible Study* to your cart and check out for Mount Zion. Last week you left *Together* in your personal cart. It’s for the church too, so include it in this order.',
+      setup: 'Logged out on the Bible Studies page. The personal cart has 1 Together and Mount Zion’s cart has 10 The Gospel Project guides, both from a previous session. At checkout they sign in and choose Mount Zion; the review sheet shows Mount Zion’s earlier items (open) and the personal cart (collapsed).',
+      done: 'Ordering for Mount Zion with 6 or more Advanced Bible Studies and Together in the order. Watch: do they pick Mount Zion in the “Who is this order for?” modal? Do they open the collapsed personal-cart section and use Add to this order?' }
   ];
   var base = new URL('index.html', location.href).href;
   var goalBase = new URL('complete.html', location.href).href;
