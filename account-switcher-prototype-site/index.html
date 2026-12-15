@@ -1017,7 +1017,7 @@ body.is-checkout .toasts, body.is-login .toasts { top: calc(104px + env(safe-are
             : (a.type !== 'guest' && pc && count(pc)
               ? `<div class="empty"><p><b>${esc(a.short)}’s cart is empty.</b></p><p class="empty-move">${esc(cartPossessive(pc, true))} has ${items(count(pc))}.</p><div class="empty-acts">${settings.cartOption === 2 ? '<button class="btn btn-gold" data-move-sheet>Move items to this cart</button>' : `<button class="btn btn-gold" data-empty-open="${pc}">Move items to this cart</button>`}<button class="btn btn-outline" data-go="shop">Continue shopping</button></div></div>`
               : `<div class="empty"><p><b>${a.type === 'guest' ? 'Your' : esc(a.short) + '’s'} cart is empty.</b></p><button class="btn btn-gold" data-go="shop">Continue shopping</button></div>`)}
-          ${settings.cartOption === 2 && cart.length && pc && count(pc) ? `<p class="mv-link-wrap"><button class="linkbtn" data-move-sheet>Move items from another cart</button> <span class="note">(${items(count(pc))} in ${esc(cartPossessive(pc))})</span></p>` : ''}
+          ${settings.cartOption === 2 && cart.length && pc && count(pc) ? `<p class="mv-link-wrap"><button class="linkbtn" data-move-sheet>Move items from ${esc(cartPossessive(pc))}</button> <span class="note">(${items(count(pc))})</span></p>` : ''}
           ${savedSection}
           ${otherSections}
         </section>
