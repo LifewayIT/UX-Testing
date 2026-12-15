@@ -33,6 +33,7 @@ button, .btn { font: inherit; font-size: 13px; font-weight: 600; border: 1px sol
 button:hover, .btn:hover { border-color: var(--ink-2); }
 :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 .full { grid-column: 1 / -1; }
+.group-h { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin: 22px 0 10px; }
 .log { max-height: 420px; overflow: auto; font-size: 13px; }
 .sess { border-top: 1px solid var(--line); padding: 10px 0; }
 .sess:first-child { border-top: 0; }
@@ -71,26 +72,26 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
 <script>
 (function () {
   var TASKS = [
-    { id: 't1', name: 'Flow 1: Signed in, add to an empty cart, then switch',
-      say: 'Sign in, then add 7 copies of Together - Bible Study Book with Video Access to your cart. These books are for your church, Mount Zion. Proceed to checkout and make sure Mount Zion pays for them.',
+    { id: 't1', group: 'Signed in', name: 'Flow 1: Signed in, add to an empty cart, then switch',
+      say: 'Sign in, then add 7 copies of *Together - Bible Study Book with Video Access* to your cart. They’re for your church, Mount Zion. Check out so Mount Zion pays for them.',
       setup: 'Logged out on the Bible Studies page. All carts are empty.',
       done: 'They reach checkout ordering for Mount Zion with 7 or more copies of Together, and none left in the personal cart. Watch: do they switch first (ideal), use Move items after switching, or change the account at checkout Step 1?' },
-    { id: 't2', name: 'Flow 2: Already shopping for the church',
-      say: 'You’re shopping for Mount Zion. Last week you accidentally added 5 copies of Bible Studies for Life: Advanced Bible Study to your personal cart. They’re for the church. Get them into Mount Zion’s order. Anything else in your personal cart is yours.',
+    { id: 't2', group: 'Signed in', name: 'Flow 2: Already shopping for the church',
+      say: 'You’re shopping for Mount Zion. Last week you added 5 copies of *Bible Studies for Life: Advanced Bible Study* to your personal cart by mistake. Get them into Mount Zion’s order. Everything else in your personal cart is yours.',
       setup: 'Signed in, already shopping for Mount Zion, on the Bible Studies page (no switch, so no toast). Mount Zion’s cart has 10 The Gospel Project guides. The personal cart has 5 Advanced Bible Study and 1 Kingdom Authority from a previous session. Best place to compare Option 1 (section) and Option 2 (move-items link and sheet).',
       done: 'The 5 Advanced Bible Studies are in Mount Zion’s cart and out of the personal cart, and Kingdom Authority is still in the personal cart. Watch: do they find Move items from another cart (or the section) without a prompt? Do they switch back to personal to find the items?' },
-    { id: 't3', name: 'Flow 3: Guest adds to cart, then signs in (duplicate)',
-      say: 'Without signing in, add The Gospel Project for Adults: Personal Study Guide to your cart, then sign in. You only need one copy.',
+    { id: 't5', group: 'Signed in', name: 'Flow 5: Signed in, change the account at checkout',
+      say: 'Check out so Mount Zion pays for the 10 copies of *Explore the Bible: Daily Discipleship Guide* in your cart. *Kingdom Authority* is for you, not the church.',
+      setup: 'Signed in, shopping for the personal account, on the cart page. The personal cart has 10 Explore the Bible guides and 1 Kingdom Authority. Mount Zion’s cart already has The Forge from a previous visit.',
+      done: 'Ordering for Mount Zion with the 10 guides, and Kingdom Authority not in the order (moved back to the personal cart or saved for later). Watch: do they change the account at checkout Step 1 or switch in the header first? Do they find Move back in the review sheet?' },
+    { id: 't3', group: 'Guest checkout', name: 'Flow 3: Guest adds to cart, then signs in (duplicate)',
+      say: 'Without signing in, add *The Gospel Project for Adults: Personal Study Guide* to your cart, then sign in. You only need one copy.',
       setup: 'Logged out on the Bible Studies page. The personal cart already has 1 copy of The Gospel Project from a previous session, so signing in shows a duplicate warning toast.',
       done: 'Signed in with exactly 1 copy of The Gospel Project in the personal cart. Watch: do they notice the warning toast and fix the quantity?' },
-    { id: 't4', name: 'Flow 4: Guest checkout with a duplicate',
-      say: 'Without signing in, add 6 copies of Bible Studies for Life: Advanced Bible Study - CSB - Winter 2026 to your cart and check out for your church, Mount Zion. You only need 6 copies for this order.',
+    { id: 't4', group: 'Guest checkout', name: 'Flow 4: Guest checkout with a duplicate',
+      say: 'Without signing in, add 6 copies of *Bible Studies for Life: Advanced Bible Study* to your cart and check out for Mount Zion. You only need 6 copies.',
       setup: 'Logged out on the Bible Studies page. Mount Zion’s cart already has 6 Advanced Bible Study from a previous session.',
-      done: 'Ordering for Mount Zion with exactly 6 copies (the previous-session 6 removed or saved for later in the review sheet). Watch: do they read the duplicate note?' },
-    { id: 't5', name: 'Flow 5: Signed in, change the account at checkout',
-      say: 'Your cart has 10 copies of Explore the Bible: Daily Discipleship Guide for your church, Mount Zion, and 1 copy of Kingdom Authority for yourself. Check out and buy the church’s guides for Mount Zion. Kingdom Authority isn’t for the church.',
-      setup: 'Signed in, shopping for the personal account, on the cart page. The personal cart has 10 Explore the Bible guides and 1 Kingdom Authority. Mount Zion’s cart already has The Forge from a previous visit.',
-      done: 'Ordering for Mount Zion with the 10 guides, and Kingdom Authority not in the order (moved back to the personal cart or saved for later). Watch: do they change the account at checkout Step 1 or switch in the header first? Do they find Move back in the review sheet?' }
+      done: 'Ordering for Mount Zion with exactly 6 copies (the previous-session 6 removed or saved for later in the review sheet). Watch: do they read the duplicate note?' }
   ];
   var base = new URL('index.html', location.href).href;
   var goalBase = new URL('complete.html', location.href).href;
@@ -101,9 +102,9 @@ button:hover, .btn:hover { border-color: var(--ink-2); }
   }
   function render() {
     var o = opts();
-    document.getElementById('tasks').innerHTML = TASKS.map(function (t) {
-      return '<div class="card task"><h3>' + esc(t.name) + '</h3>' +
-        '<div class="full"><div class="label">Instructions for the participant</div><div class="say">' + esc(t.say) + '</div></div>' +
+    document.getElementById('tasks').innerHTML = TASKS.map(function (t, i) {
+      return (i === 0 || TASKS[i - 1].group !== t.group ? '<h3 class="group-h">' + esc(t.group) + '</h3>' : '') + '<div class="card task"><h3>' + esc(t.name) + '</h3>' +
+        '<div class="full"><div class="label">Instructions for the participant</div><div class="say">' + esc(t.say).replace(/\*(.+?)\*/g, '<i>$1</i>') + '</div></div>' +
         '<div><div class="label">Starting state</div>' + esc(t.setup) + '</div>' +
         '<div><div class="label">Success when</div>' + esc(t.done) + '</div>' +
         urlRow('Start URL', base + '?task=' + t.id + o, true) +
