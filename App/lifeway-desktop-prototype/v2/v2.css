@@ -173,3 +173,6 @@
 .v2d-check:hover { background: var(--surface-sunken); }
 .v2d-check:hover > span:not(.v2d-tick) { text-decoration: underline; }
 .v2d-check:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+
+.v2d-files { margin-top: 12px; }
+.v2d-files .filerow { margin: 0 !important; }

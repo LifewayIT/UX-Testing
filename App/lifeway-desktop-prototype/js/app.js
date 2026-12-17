@@ -257,7 +257,6 @@
     const curDay = [1, 2, 3, 4, 5].find((d) => !done.has(dayKey(d))) || 5;
     const daysDone = [1, 2, 3, 4, 5].filter((d) => done.has(dayKey(d))).length;
     const dqKey = cp.vg >= 0 ? `file-${c.n}-${cp.vg}` : null;
-    const st = (ok) => (ok ? `<span class="v2d-tick is-done">${I.checkSm}</span>` : '<span class="v2d-tick"></span>');
     return `
       <div class="detail v2-detail">
         <header class="player-head detail-head">
@@ -293,10 +292,6 @@
               <div class="v2d-over">With your group</div>
               <h3>Session ${c.n} · ${esc(c.title)}</h3>
               <p class="v2d-sub">Watch the video together, then talk through the discussion questions.</p>
-              <ul class="v2d-checks">
-                <li><button type="button" class="v2d-check" data-action="v2-open" data-kind="video" data-n="${c.n}">${st(vidDone)}<span>Session video</span><small>${vidDone ? 'Watched' : inProg ? `${minsLeft(c)} min left` : `${c.min} min`}</small></button></li>
-                ${dqKey ? `<li><button type="button" class="v2d-check" data-action="v2-open" data-kind="file" data-n="${c.n}" data-i="${cp.vg}">${st(done.has(dqKey))}<span>Discussion questions</span><small>${s2Pages(c, cp.vg)} pages</small></button></li>` : ''}
-              </ul>
               ${inProg ? `<div class="v2d-bar"><i style="width:${(c.watched / c.secs) * 100}%"></i></div><p class="v2d-note">${I.playSm}<span>Picks up at ${fmt(c.watched)} · ${minsLeft(c)} min left</span></p>` : ''}
               <div class="v2d-actions">
                 <button type="button" class="btn-primary sm" data-action="resume"><span class="btn-ico">${I.playSm}</span><span class="btn-text"><b>${vidDone ? 'Watch again' : inProg ? 'Resume video' : 'Start video'}</b></span></button>
@@ -315,11 +310,11 @@
               <p class="v2d-note"><span>${daysDone} of 5 days done · about 15 min a day</span></p>
               <div class="v2d-actions">
                 <button type="button" class="btn-primary sm" data-action="v2-open" data-kind="day" data-n="${c.n}" data-page="${dayPage(c.n, curDay)}"><span class="btn-text"><b>${curDay === day && daysDone < 5 ? 'Continue' : 'Start'} Day ${curDay}</b></span></button>
-                <button type="button" class="btn-outline sm" data-action="v2-detail-session" data-n="${c.n}">See all of Session ${c.n}</button>
+                <button type="button" class="btn-outline sm" data-action="open-workbook" data-page="${dayPage(c.n, curDay)}">Open workbook</button>
               </div>
             </article>` : ''}
           </div>
-          <div class="v2d-grid">
+          <div class="v2d-files">
             <div class="filerow">
               <div class="pdf-badge" aria-hidden="true">PDF</div>
               <div class="filerow-text"><b>${it.pdf.title}</b><small>${it.pdf.sub}</small></div>
@@ -328,12 +323,6 @@
                 <button type="button" class="icon-btn sm" data-action="download" aria-label="Save to computer" data-tip="Save to computer" data-tip-pos="bottom-end">${I.save}</button>
               </div>
             </div>
-            ${it.book ? `
-            <div class="filerow">
-              <div class="book-thumb" style="background:${it.cover}" aria-hidden="true"></div>
-              <div class="filerow-text"><b>${it.book.title}</b><small>Book · ${T} weeks · opens in the reader</small></div>
-              <div class="filerow-actions"><button type="button" class="btn-outline sm" data-action="open-workbook" data-page="${dayPage(c.n, curDay)}">Open</button></div>
-            </div>` : ''}
           </div>
           <section class="about">
             <h2>${it.aboutTitle}</h2><p>${it.about}</p>
@@ -1010,11 +999,14 @@
       const ch = chapterOf(state.page);
       $('#ring-num').textContent = ch.n;
       $('#ring-label').innerHTML = `Chapter ${ch.n}<br>of ${it.chapters.length}`;
+      delete $('#strip-ring').dataset.tip;
       $('#strip-ring').setAttribute('aria-label', `Chapter ${ch.n} of ${it.chapters.length}. ${state.paneOpen && state.tab === 'sessions' ? 'Close' : 'Open'} Contents`);
     } else {
       // Ring shows sessions completed (number) and overall completion (arc)
       $('#ring-num').textContent = doneCount();
-      $('#ring-label').innerHTML = '';
+      $('#ring-label').innerHTML = `of ${TOTAL()}`;
+      $('#strip-ring').dataset.tip = `${doneCount()} of ${TOTAL()} sessions complete · ${Math.round(pct * 100)}%`;
+      $('#strip-ring').dataset.tipPos = 'right';
       $('#strip-ring').setAttribute('aria-label', `${doneCount()} of ${TOTAL()} sessions complete, ${Math.round(pct * 100)}% of the study. ${state.paneOpen && state.tab === 'sessions' ? 'Close' : 'Open'} Sessions`);
     }
   }
