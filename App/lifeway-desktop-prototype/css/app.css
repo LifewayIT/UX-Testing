@@ -1158,3 +1158,4 @@ body.is-media-playing .play-dot, body.is-media-playing .live::before { animation
 .hero-share { position: absolute; top: 16px; right: 16px; width: 38px; height: 38px; border-radius: 50%; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); display: grid; place-items: center; }
 .hero-share:hover { background: rgba(255,255,255,.18); }
 .hero-share:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.tb-btn[hidden] { display: none !important; }

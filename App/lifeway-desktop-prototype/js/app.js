@@ -1653,7 +1653,7 @@
       ${isPdf ? `<span class="pdf-zoom"><button type="button" class="icon-btn xs" data-action="pdf-zoom" data-scope="main" data-d="-10" aria-label="Zoom out">${I.minus}</button><span data-bind="pdf-zoom">${state.mainPdf.zoom}%</span><button type="button" class="icon-btn xs" data-action="pdf-zoom" data-scope="main" data-d="10" aria-label="Zoom in">${I.plus}</button></span>` : ''}
       ${isPdf ? '' : `<span class="pdf-zoom" role="group" aria-label="Text size"><button type="button" class="icon-btn xs" data-action="font-size" data-d="-1" aria-label="Smaller text" ${state.fontStep <= 0 ? 'disabled' : ''}><small>A</small></button><button type="button" class="icon-btn xs" data-action="font-size" data-d="1" aria-label="Larger text" ${state.fontStep >= FONT_STEPS.length - 1 ? 'disabled' : ''}>A</button></span>`}
       <span class="tb-title">${esc(title)}</span>
-      ${isPdf && V2 && state.docked ? `<button type="button" class="tb-btn" data-action="v2-beside" data-tip="Put this beside the video" data-tip-pos="bottom">${I.sizeNormal}<span>Open beside video</span></button>` : ''}
+      ${isPdf && V2 && state.docked ? `<button type="button" class="tb-btn" data-action="v2-beside" ${state.playing ? '' : 'hidden'} data-tip="Put this beside the video" data-tip-pos="bottom">${I.sizeNormal}<span>Open beside video</span></button>` : ''}
       ${isPdf ? `<span class="tb-right"><span class="head-meta">Page <span data-bind="main-pdf-page">${state.mainPdf.page || 1}</span> of ${state.mainPdf.pages}</span>${bookmarkBtn('main')}
         <button type="button" class="icon-btn sm" data-action="print" aria-label="Print" data-tip="Print" data-tip-pos="bottom">${I.print}</button>
         <button type="button" class="icon-btn sm" data-action="download" aria-label="Save to computer" data-tip="Save to computer" data-tip-pos="bottom-end">${I.save}</button></span>` : `<span class="tb-right"><span class="head-meta">Page ${kind === 'workbook' ? (state.wbPage || continuePage().page) : state.page} of ${kind === 'workbook' ? ITEMS.study.workbook.pages : ITEMS.ebook.pages}</span>${bookmarkBtn('main')}</span>`}
@@ -1757,6 +1757,7 @@
   let timer = null;
   function setPlaying(on) {
     state.playing = on;
+    $$('[data-action="v2-beside"]').forEach((b) => { b.hidden = !on; }); // only offered while a video is playing
     clearInterval(timer);
     if (on) {
       if (!state.mediaItem) state.mediaItem = state.item;
