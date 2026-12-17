@@ -44,6 +44,10 @@
   <h2>Starting states</h2>
   <ol id="links"></ol>
 
+  <h2>V2 layout (sessions on the left)</h2>
+  <p class="lead">Same data and states as above, in the alternate layout. Any link above also works with <code style="display:inline">v2/</code> in place of <code style="display:inline">index.html</code>.</p>
+  <ol id="links-v2"></ol>
+
   <h2>Build another link</h2>
   <div class="builder">
     <div class="fields">
@@ -56,7 +60,7 @@
       <label>session<select id="f-session"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option></select></label>
       <label>t (optional, mm:ss watched)<input id="f-t" placeholder="e.g. 05:30"></label>
       <label>page (optional)<input id="f-page" placeholder="eBook page or workbook page"></label>
-      <label>pdf (optional)<select id="f-pdf"><option value="">none</option><option>leader-guide</option><option>viewer-guide</option><option>devotional</option><option>memory-verse-cards</option><option>discussion-slides</option></select></label>
+      <label>pdf (optional)<select id="f-pdf"><option value="">none</option><option>leader-guide</option><option value="viewer-guide">viewer-guide (discussion questions · all sessions)</option><option>devotional</option><option>memory-verse-cards</option><option>discussion-slides</option></select></label>
       <label class="check"><input type="checkbox" id="f-playing"> playing=1</label>
       <label class="check"><input type="checkbox" id="f-docked"> docked=1</label>
     </div>
@@ -110,6 +114,17 @@
   document.getElementById('links').innerHTML = LINKS.map(([label, p], i) => {
     const u = url(p);
     return `<li><a href="${u}"><span class="num">${i + 1}</span><span><span class="label">${label}</span><code>${u.replace('../index.html', '')}</code></span></a></li>`;
+  }).join('');
+
+  const V2LINKS = [
+    ['V2 · Video in the main view (Session 4)',      { view: 'player', pane: 'open', tab: 'sessions', width: 'medium', session: 4 }],
+    ['V2 · Workbook Day 3 in the main view',         { view: 'workbook', pane: 'open', tab: 'sessions', width: 'medium', session: 4, page: 59 }],
+    ['V2 · Video playing, workbook open (docked)',   { view: 'workbook', pane: 'open', tab: 'sessions', width: 'medium', session: 4, page: 59, playing: 1, docked: 1 }],
+    ['V2 · Detail page',                             { view: 'detail', pane: 'open', tab: 'sessions', width: 'medium', session: 4 }]
+  ];
+  document.getElementById('links-v2').innerHTML = V2LINKS.map(([label, p], i) => {
+    const u = '../v2/?' + new URLSearchParams(p).toString();
+    return `<li><a href="${u}"><span class="num">${i + 1}</span><span><span class="label">${label}</span><code>${u.replace('../', '')}</code></span></a></li>`;
   }).join('');
 
   const f = (id) => document.getElementById(id);

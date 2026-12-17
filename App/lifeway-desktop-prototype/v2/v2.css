@@ -1,0 +1,175 @@
+/* =====================================================================
+   V2 layout overrides (loaded after ../css/app.css)
+   Sessions pane on the left · breadcrumbs across the top · documents
+   opened from the video sit in a right-hand pane
+   ===================================================================== */
+
+/* Shell: no app nav or search bar — just the breadcrumb bar */
+.app.v2 { grid-template-columns: 1fr; grid-template-rows: 52px 1fr; }
+.v2-crumbs { display: flex; align-items: center; gap: 6px; padding: 0 20px; border-bottom: 1px solid var(--border); background: #fff; min-width: 0; }
+.v2-crumbs .crumbs { margin: 0; font-size: 14px; }
+.v2-crumbs .crumb-muted { color: var(--text-2); }
+
+/* Left side: icon strip, then the pane, then the drag divider */
+.app.v2 .strip { border-left: 0; border-right: 1px solid var(--border); }
+.app.v2 .pane.is-open { border-left-color: transparent; border-right: 1px solid var(--border); }
+.app.v2 .strip-toggle svg { transform: scaleX(-1); }
+
+/* Each main view's own header is replaced by the breadcrumb bar */
+.app.v2 .main .player-head { display: none; }
+.app.v2 .doc-view .doc-toolbar { top: 0; }
+.app.v2 .video { max-height: calc(100vh - 52px - 84px); }
+
+/* Sessions: grouped pieces inside an expanded session */
+.v2-items { padding: 4px 8px 10px 32px; display: flex; flex-direction: column; gap: 2px; }
+.v2-group { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-2); padding: 10px 8px 4px; }
+.v2-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 10px; text-align: left; border: 1px solid transparent; }
+.v2-item:hover { background: rgba(0,0,0,.04); }
+.v2-item.is-active { background: var(--brand-tint); border-color: #f2cd78; }
+.v2-st { flex: 0 0 16px; height: 16px; display: grid; place-items: center; color: var(--text); }
+.v2-st.is-open::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--text-2); }
+.v2-st.is-done svg { width: 13px; height: 13px; }
+.v2-st.is-now .play-dot { margin: 0; opacity: 1; }
+.v2-thumb { position: relative; flex: 0 0 56px; height: 32px; border-radius: 6px; display: grid; place-items: center; }
+.v2-thumb span { width: 20px; height: 20px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
+.v2-thumb svg { width: 9px; height: 9px; margin-left: 1px; }
+.v2-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.v2-text b { font-size: 12.5px; font-weight: 600; line-height: 1.3; }
+.v2-text small { font-size: 11px; color: var(--text-2); }
+.v2-item.is-active .v2-text small { color: var(--accent-text); }
+.v2-text .mini-bar { margin-top: 4px; max-width: 140px; }
+.v2-extras-link { display: inline-flex; align-items: center; gap: 4px; margin: 6px 8px 2px; font-size: 12px; font-weight: 600; color: #2563a8; text-align: left; }
+.v2-extras-link:hover { text-decoration: underline; }
+.v2-extras-link .v2-chev svg { width: 13px; height: 13px; transition: transform 150ms; }
+.v2-extras-link[aria-expanded="true"] .v2-chev svg { transform: rotate(90deg); }
+/* In V2 the active piece is shown in the list; the row's playing dot isn't needed */
+.app.v2 .play-dot-btn { display: none; }
+
+/* Right-hand document pane (opens beside the video) */
+.docpane { position: relative; flex: 0 0 auto; width: 440px; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: var(--surface-section); min-width: 0; }
+.docpane-head { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 10px 0 16px; background: #fff; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+.docpane-head .pdf-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.docpane .pdf-bar { background: #fff; }
+.docpane .pdf-scroll { flex: 1; overflow: auto; }
+@media (max-width: 1100px) { .docpane-head .btn-chip span { display: none; } }
+
+/* Round 14 ---------------------------------------------------------- */
+/* No size switcher on the left pane in V2 (drag to resize instead) */
+.app.v2 .sizes { display: none; }
+/* Right document pane: drag its left edge to resize */
+.doc-divider { position: absolute; top: 0; bottom: 0; left: -5px; width: 10px; cursor: col-resize; z-index: 5; }
+.doc-divider::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 3px; background: var(--resize-blue, #2563eb); opacity: 0; transition: opacity 120ms; }
+.doc-divider:hover::after, body.is-resizing .doc-divider::after { opacity: 1; }
+/* The selected item stands out more than its session */
+.app.v2 .sess.is-current { background: #fff; border-color: var(--brand); }
+.app.v2 .sess.is-current .sess-row { background: transparent; }
+.app.v2 .v2-items { padding-left: 24px; }
+.v2-item.is-active { position: relative; background: var(--brand-tint-strong); border: 1.5px solid var(--brand); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.v2-item.is-active::before { content: ""; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--brand); }
+.v2-item.is-active .v2-text b { font-weight: 700; }
+
+/* Round 15 ---------------------------------------------------------- */
+/* Completion + continue bar, sticky at the bottom of the main view */
+.v2-stepbar { position: sticky; bottom: 0; z-index: 7; background: rgba(255,255,255,.97); border-top: 1px solid var(--border); box-shadow: 0 -6px 16px rgba(0,0,0,.05); backdrop-filter: blur(6px); }
+.v2-stepbar-in { display: flex; align-items: center; gap: 12px; padding: 10px 20px; min-height: 60px; }
+.sb-where { display: flex; flex-direction: column; min-width: 0; }
+.sb-where b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-where small { font-size: 11.5px; color: var(--text-2); }
+.sb-complete { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--border); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.sb-complete:hover { border-color: var(--text-2); }
+.sb-ring { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--text-2); }
+.sb-complete.is-done { background: #e6f4ea; border-color: #9ccfaa; color: #22663a; }
+.sb-prev { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-2); max-width: 220px; }
+.sb-prev span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-prev:hover { background: var(--surface-section); color: var(--text); }
+.sb-prev svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.sb-next { gap: 6px; padding: 8px 14px 8px 18px; max-width: 320px; }
+.sb-next svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.app.v2 .main.has-stepbar .pdf-main { height: calc(100% - 61px); }
+@container (max-width: 760px) { .sb-prev span, .sb-where small { display: none; } }
+
+/* Round 16 ---------------------------------------------------------- */
+/* Back chip in the breadcrumb bar */
+.back-chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 12px 0 8px; border-radius: 999px; background: var(--surface-section); font-size: 12.5px; font-weight: 600; max-width: 280px; }
+.back-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.back-chip svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.back-chip:hover { background: var(--border); }
+.crumb-divider { width: 1px; height: 18px; background: var(--border); margin: 0 6px; }
+/* Floating week chevrons sit above the completion bar */
+.app.v2 .main.has-stepbar .float-nav { bottom: 76px; }
+/* Squished screens: the left pane opens as an overlay */
+.app.v2.pane-overlay .pane.is-open { position: absolute; left: 56px; top: 0; bottom: 0; z-index: 40; box-shadow: 8px 0 28px rgba(0,0,0,.18); border-right: 1px solid var(--border); }
+.app.v2.pane-overlay #pane-divider { display: none; }
+
+/* ===== V2 study detail: the study as a group of things ===== */
+.v2-detail .hero-actions { margin-top: 6px; }
+.v2-detail .detail-body { padding: 0 24px 32px; }
+.v2d-h { font-size: 18px; font-weight: 700; margin: 28px 0 12px; }
+.v2d-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.v2d-grid + .v2d-grid { margin-top: 12px; }
+.v2d-grid .filerow { margin: 0 !important; }
+.v2d-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
+.v2d-over { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.v2d-card h3 { font-size: 17px; font-weight: 700; margin: 0; }
+.v2d-sub { font-size: 13px; color: var(--text-2); margin: 0; line-height: 1.45; }
+.v2d-checks { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.v2d-checks li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.v2d-checks li small { margin-left: auto; color: var(--text-2); font-size: 12px; }
+.v2d-tick { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--border); display: inline-grid; place-items: center; flex: 0 0 auto; }
+.v2d-tick.is-done { background: var(--text); border-color: var(--text); color: #fff; }
+.v2d-tick svg { width: 11px; height: 11px; }
+.v2d-bar { height: 4px; background: var(--surface-section); border-radius: 2px; overflow: hidden; margin-top: 4px; }
+.v2d-bar i { display: block; height: 100%; background: var(--brand); }
+.v2d-note { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; margin: 0; }
+.v2d-note svg { width: 10px; height: 10px; }
+.v2d-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
+.v2d-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.v2d-day { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 12.5px; font-weight: 600; padding: 4px 12px; border-radius: 999px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+.v2d-day svg { width: 11px; height: 11px; }
+.v2d-day.is-done { background: var(--text); border-color: var(--text); color: #fff; }
+.v2d-day.is-now { background: var(--surface); border: 2px solid var(--text); padding: 3px 11px; }
+.v2d-day:hover:not(.is-done):not(.is-now) { border-color: var(--text); }
+.v2d-day:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.v2d-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.v2d-list li + li { border-top: 1px solid var(--border); }
+.v2d-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 16px; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.v2d-row:hover { background: var(--surface-sunken); }
+.v2d-row.is-current { background: var(--brand-tint); }
+.v2d-num { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--border); display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: 0 0 auto; }
+.v2d-num.is-done { background: var(--text); border-color: var(--text); color: #fff; }
+.v2d-num svg { width: 13px; height: 13px; }
+.v2d-row.is-current .v2d-num { border-color: var(--brand); background: var(--brand); }
+.v2d-row-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.v2d-row-t b { font-size: 14px; font-weight: 600; }
+.v2d-row-t small { font-size: 12px; color: var(--text-2); }
+.v2d-row-p { flex: 0 0 170px; white-space: nowrap; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.v2d-row-p small { font-size: 12px; color: var(--text-2); }
+.v2d-row-p small.accent { color: var(--accent-text); font-weight: 600; }
+.v2d-row-p .mini-bar { width: 100%; }
+.v2-detail .about { margin-top: 28px; }
+@media (max-width: 760px) { .v2d-row-p { flex-basis: 96px; } }
+.v2d-row-p .mini-bar { max-width: none; margin-top: 0; }
+
+/* Study detail: progress + "View all sessions" open the Sessions pane (no duplicate list) */
+.v2d-segs { gap: 4px; }
+.v2d-seg { flex: 1; display: block; background: none; border: 0; padding: 6px 0; margin: -6px 0; cursor: pointer; }
+.v2d-seg > span { display: block; height: 4px; border-radius: 2px; background: rgba(255,255,255,.22); overflow: hidden; transition: height .12s, transform .12s; }
+.v2d-seg:hover > span { transform: scaleY(1.75); background: rgba(255,255,255,.4); }
+.v2d-seg:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; border-radius: 3px; }
+.v2d-hrow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 28px 0 12px; }
+.v2d-hrow .v2d-h { margin: 0; }
+.v2d-link { display: inline-flex; align-items: center; gap: 2px; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; }
+.v2d-link:hover { text-decoration: underline; }
+.v2d-link svg { width: 14px; height: 14px; }
+
+/* Round: link + ring tweaks */
+.v2d-link { color: #2563a8; }
+.ring-label:empty { display: none; }
+
+/* With your group: clickable checklist rows (like the day chips) */
+.v2d-checks { gap: 2px; margin: 4px -8px 0; }
+.v2d-check { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; color: inherit; text-align: left; cursor: pointer; }
+.v2d-check small { margin-left: auto; color: var(--text-2); font-size: 12px; }
+.v2d-check:hover { background: var(--surface-sunken); }
+.v2d-check:hover > span:not(.v2d-tick) { text-decoration: underline; }
+.v2d-check:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }

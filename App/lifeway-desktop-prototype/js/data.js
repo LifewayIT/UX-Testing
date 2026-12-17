@@ -3,7 +3,7 @@
      reading → workbook day (Open → reader)
      extra   → media that plays in the app (Watch, "play" badge)
      file    → document (Open → PDF viewer, "download" badge) */
-const VG = (n) => ({ kind: 'file', title: `Viewer guide · session ${n}`, sub: 'PDF · 210 KB', meta: '6 pages', pages: 6 });
+const VG = (n) => ({ kind: 'file', title: `Discussion questions · session ${n}`, sub: 'PDF · 210 KB', meta: '2 pages', pages: 2 });
 const WB = (day, sub, page) => ({ kind: 'reading', title: `Workbook · Day ${day}`, sub, meta: `p. ${page}`, page, day });
 
 window.DATA = {
@@ -43,8 +43,7 @@ window.DATA = {
         { n: 6, title: 'The Crisis of Belief', min: 39, secs: 2345, summary: 'Faith and action when God invites you to join Him.', thumb: 'linear-gradient(148deg,#3d2a1f 14%,#e4b062 86%)',
           contents: [
             WB(1, 'Opening the week', 92),
-            VG(6),
-            { kind: 'file', title: 'Group discussion guide', sub: 'PDF · 220 KB', meta: '4 pages', pages: 4 }
+            VG(6)
           ] },
         { n: 7, title: 'Adjusting Your Life to God', min: 41, secs: 2476, summary: 'What it costs to follow where God is working.', thumb: 'linear-gradient(148deg,#1f3236 14%,#a6c6b5 86%)', contents: [] },
         { n: 8, title: 'Experiencing God Through Obedience', min: 47, secs: 2826, summary: 'Obedience as the path to knowing God.', thumb: 'linear-gradient(148deg,#2c3a2c 14%,#c5ad6a 86%)',
@@ -121,7 +120,7 @@ window.DATA.items.ebook = {
 };
 
 /* ---------- Study workbook (page → session mapping) ---------- */
-window.DATA.items.study.workbook = { pages: 160, starts: [9, 18, 32, 52, 72, 92, 112, 132] };
+window.DATA.items.study.workbook = { pages: 160, starts: [9, 18, 32, 51, 72, 92, 112, 132] };
 
 /* ---------- Notebook entries ----------
    src.kind: video {n,t} · workbook {n,page,day?} · bible {ref} · ebook {page}
@@ -156,7 +155,7 @@ window.DATA.items.ebook.notebook = [
 const V = (title, min, extra) => ({ kind: 'video', title, meta: `Video · ${min} min${extra || ''}`, secs: min * 60 + 5 });
 window.DATA.items.study.resources = {
   files: [
-    { kind: 'pdf', title: 'Viewer guide · all sessions', meta: 'PDF · 1.1 MB', pages: 48 },
+    { kind: 'pdf', title: 'Discussion questions · all sessions', meta: 'PDF · 1.1 MB', pages: 48 },
     { kind: 'pdf', title: 'Leader guide', meta: 'PDF · For leaders · 2.8 MB', pages: 64 },
     { kind: 'pdf', title: 'Full devotional · Weeks 1–12', meta: 'PDF · 2.4 MB', pages: 96 },
     { kind: 'pdf', title: 'Scripture memory cards', meta: 'PDF · 480 KB', pages: 8 },
@@ -206,6 +205,8 @@ window.ICONS = (function () {
     return `<svg viewBox="0 0 24 24" width="${get('width', 20)}" height="${get('height', 20)}" fill="none" stroke="currentColor" stroke-width="${get('stroke-width', 1.75)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${rest}>${d}</svg>`;
   };
   return {
+    theater: s('<rect x="2.5" y="6" width="19" height="12" rx="2"/>', 'width="18" height="18"'),
+    theaterExit: s('<rect x="5" y="7.5" width="14" height="9" rx="1.5"/>', 'width="18" height="18"'),
     cast: s('<path d="M3 8V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-6"/><path d="M3 12a7 7 0 0 1 7 7M3 16a3 3 0 0 1 3 3"/><circle cx="3.5" cy="19" r=".6" fill="currentColor"/>', 'width="18" height="18"'),
     grid: s('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
     studies: s('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5v5l4.2-2.5z" fill="currentColor"/>'),

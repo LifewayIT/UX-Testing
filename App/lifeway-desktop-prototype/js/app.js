@@ -2,6 +2,7 @@
   'use strict';
 
   const ITEMS = window.DATA.items;
+  const V2 = window.LAYOUT === 'v2'; // alternate layout: sessions pane on the left, documents beside the video on the right
   const I = window.ICONS;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -31,9 +32,9 @@
   const NAV = [
     { id: 'all', label: 'All items', icon: 'grid' },
     { id: 'studies', label: 'Studies', icon: 'studies', item: 'study' },
-    { id: 'books', label: 'Books', icon: 'books', item: 'ebook' },
+    { id: 'books', label: 'Books', icon: 'books' },          // disabled for now (eBook still reachable via /setup)
     { id: 'plans', label: 'Plans', icon: 'plans' },
-    { id: 'events', label: 'Events', icon: 'events', item: 'event' },
+    { id: 'events', label: 'Events', icon: 'events' },        // disabled for now (event still reachable via /setup)
     { id: 'downloads', label: 'Downloads', icon: 'downloads' }
   ];
   const TYPE_META = {
@@ -86,6 +87,7 @@
     dockBar: false,        // docked video collapsed to a slim bar
     dockBarAuto: false,    // bar was collapsed automatically by a PDF
     mini: null,            // { x, y } custom position of the floating mini-player
+    miniW: 320,            // mini-player width (resizable from 320 up)
     backTo: null,          // (legacy) superseded by history
     history: [],           // main-view locations for the breadcrumb back arrow
     loc: null, navBack: false,
@@ -164,11 +166,18 @@
   const mediaTitle = () => (state.clip ? state.clip.title : `Session ${MCUR().n} · ${MCUR().title}`);
 
   const wbSessionOf = (p) => { const st = ITEMS.study.workbook.starts; let n = 1; st.forEach((s, i) => { if (p >= s) n = i + 1; }); return n; };
+  // Page where Day d of Session n starts (5 days per session, about 4 pages each)
+  const dayPage = (n, d) => {
+    const st = ITEMS.study.workbook.starts, a = st[n - 1], b = st[n] || ITEMS.study.workbook.pages;
+    return Math.round(a + (d - 1) * Math.min(4, (b - a) / 5));
+  };
   const wbDayOf = (p) => {
     const e = ITEMS.study.notebook.find((x) => x.src.kind === 'workbook' && x.src.page === p && x.src.day);
     if (e) return e.src.day;
-    const start = ITEMS.study.workbook.starts[wbSessionOf(p) - 1];
-    return Math.min(5, Math.max(1, Math.floor((p - start) / 3.5) + 1));
+    const n = wbSessionOf(p);
+    let d = 1;
+    for (let k = 1; k <= 5; k++) if (dayPage(n, k) <= p) d = k;
+    return d;
   };
   const readingFor = (s) => s.contents.find((x) => x.kind === 'reading');
   const continuePage = () => {
@@ -212,6 +221,7 @@
 
   /* ---------- App nav ---------- */
   function renderNav() {
+    if (!$('#appnav-list')) return;
     $('#appnav-list').innerHTML = NAV.map((n) => {
       const active = n.item === state.item;
       return `<li><button type="button" class="nav-item ${active ? 'is-active' : ''}" ${n.item ? `data-action="nav-item" data-item="${n.item}"` : 'aria-disabled="true"'} ${active ? 'aria-current="page"' : ''}>${I[n.icon]}<span>${n.label}</span></button></li>`;
@@ -233,7 +243,110 @@
     return { label: `Start Session ${c.n} · ${c.title}`, sub: `${c.min} min`, progress: `${doneCount()} of ${T} sessions complete · Session ${c.n} up next` };
   }
 
+  /* V2 study detail: the study is a group of things (video, discussion questions, workbook days),
+     so progress counts every piece, and "today" is split into group time and personal study */
+  function renderDetailV2() {
+    const it = IT(), T = TOTAL(), c = cur(), done = v2DoneSet();
+    const frac = (s) => { const st = v2Pieces(s).steps; return st.filter((x) => done.has(x.key)).length / st.length; };
+    const sessDone = it.sessions.filter((s) => frac(s) === 1).length;
+    const cp = v2Pieces(c);
+    const inProg = c.watched > 0 && c.watched < c.secs;
+    const vidDone = done.has(`video-${c.n}`) || c.watched >= c.secs;
+    const day = continuePage().day, dayTitle = (DAY_TITLES[c.n] || DAY_GENERIC)[day - 1];
+    const dayKey = (d) => `day-${c.n}-${d}`;
+    const curDay = [1, 2, 3, 4, 5].find((d) => !done.has(dayKey(d))) || 5;
+    const daysDone = [1, 2, 3, 4, 5].filter((d) => done.has(dayKey(d))).length;
+    const dqKey = cp.vg >= 0 ? `file-${c.n}-${cp.vg}` : null;
+    const st = (ok) => (ok ? `<span class="v2d-tick is-done">${I.checkSm}</span>` : '<span class="v2d-tick"></span>');
+    return `
+      <div class="detail v2-detail">
+        <header class="player-head detail-head">
+          ${backBtn()}
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <button type="button" class="crumb-link" data-action="library">My Library</button>
+            <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${it.title}</span>
+          </nav>
+        </header>
+        <section class="hero" aria-labelledby="item-title">
+          <div class="cover" style="background:${it.cover}" role="img" aria-label="${it.title} cover art (placeholder)"></div>
+          <div class="hero-body">
+            <div class="eyebrow">${it.eyebrow}</div>
+            <h1 id="item-title">${it.title}</h1>
+            <p class="authors">${it.byline}</p>
+            <p class="meta">${it.metaLine}</p>
+            <p class="desc">${it.description}</p>
+            <div class="segbar v2d-segs" role="group" aria-label="Session progress">${it.sessions.map((s) => {
+              const f = frac(s), st = v2Pieces(s).steps.length, k = Math.round(f * st);
+              const tip = `Session ${s.n} · ${esc(s.title)} · ${f === 1 ? 'Complete' : `${k} of ${st} done`}`;
+              return `<button type="button" class="v2d-seg" data-action="v2-detail-session" data-n="${s.n}" aria-label="${tip}" data-tip="${tip}" data-tip-pos="bottom"><span><i style="width:${f * 100}%"></i></span></button>`;
+            }).join('')}</div>
+            <p class="progress-label">${sessDone} of ${T} sessions complete</p>
+            <div class="hero-actions">
+              <button type="button" class="btn-outline-light" data-action="share">Share</button>
+            </div>
+          </div>
+        </section>
+        <div class="detail-body">
+          <div class="v2d-hrow"><h2 class="v2d-h">This week · Session ${c.n}</h2><button type="button" class="v2d-link" data-action="v2-detail-session" data-n="${c.n}">View all sessions</button></div>
+          <div class="v2d-grid">
+            <article class="v2d-card">
+              <div class="v2d-over">With your group</div>
+              <h3>Session ${c.n} · ${esc(c.title)}</h3>
+              <p class="v2d-sub">Watch the video together, then talk through the discussion questions.</p>
+              <ul class="v2d-checks">
+                <li><button type="button" class="v2d-check" data-action="v2-open" data-kind="video" data-n="${c.n}">${st(vidDone)}<span>Session video</span><small>${vidDone ? 'Watched' : inProg ? `${minsLeft(c)} min left` : `${c.min} min`}</small></button></li>
+                ${dqKey ? `<li><button type="button" class="v2d-check" data-action="v2-open" data-kind="file" data-n="${c.n}" data-i="${cp.vg}">${st(done.has(dqKey))}<span>Discussion questions</span><small>${s2Pages(c, cp.vg)} pages</small></button></li>` : ''}
+              </ul>
+              ${inProg ? `<div class="v2d-bar"><i style="width:${(c.watched / c.secs) * 100}%"></i></div><p class="v2d-note">${I.playSm}<span>Picks up at ${fmt(c.watched)} · ${minsLeft(c)} min left</span></p>` : ''}
+              <div class="v2d-actions">
+                <button type="button" class="btn-primary sm" data-action="resume"><span class="btn-ico">${I.playSm}</span><span class="btn-text"><b>${vidDone ? 'Watch again' : inProg ? 'Resume video' : 'Start video'}</b></span></button>
+                ${dqKey ? `<button type="button" class="btn-outline sm" data-action="v2-open" data-kind="file" data-n="${c.n}" data-i="${cp.vg}">Discussion questions</button>` : ''}
+              </div>
+            </article>
+            ${cp.days.length ? `
+            <article class="v2d-card">
+              <div class="v2d-over">On your own this week</div>
+              <h3>Workbook · Day ${curDay} · ${esc((DAY_TITLES[c.n] || DAY_GENERIC)[curDay - 1])}</h3>
+              <p class="v2d-sub">Daily reading and reflection between group meetings. ${esc(it.book ? it.book.title : 'Workbook')}, p. ${dayPage(c.n, curDay)}.</p>
+              <div class="v2d-days" role="list">${[1, 2, 3, 4, 5].map((d) => {
+                const ok = done.has(dayKey(d)), now = d === curDay && !ok;
+                return `<button type="button" role="listitem" class="v2d-day ${ok ? 'is-done' : ''} ${now ? 'is-now' : ''}" data-action="v2-open" data-kind="day" data-n="${c.n}" data-page="${dayPage(c.n, d)}" aria-label="Day ${d}${ok ? ', complete' : now ? ', up next' : ''}">${ok ? I.checkSm : ''}Day ${d}</button>`;
+              }).join('')}</div>
+              <p class="v2d-note"><span>${daysDone} of 5 days done · about 15 min a day</span></p>
+              <div class="v2d-actions">
+                <button type="button" class="btn-primary sm" data-action="v2-open" data-kind="day" data-n="${c.n}" data-page="${dayPage(c.n, curDay)}"><span class="btn-text"><b>${curDay === day && daysDone < 5 ? 'Continue' : 'Start'} Day ${curDay}</b></span></button>
+                <button type="button" class="btn-outline sm" data-action="v2-detail-session" data-n="${c.n}">See all of Session ${c.n}</button>
+              </div>
+            </article>` : ''}
+          </div>
+          <div class="v2d-grid">
+            <div class="filerow">
+              <div class="pdf-badge" aria-hidden="true">PDF</div>
+              <div class="filerow-text"><b>${it.pdf.title}</b><small>${it.pdf.sub}</small></div>
+              <div class="filerow-actions">
+                <button type="button" class="btn-outline sm" data-action="pdf-view">View</button>
+                <button type="button" class="icon-btn sm" data-action="download" aria-label="Save to computer" data-tip="Save to computer" data-tip-pos="bottom-end">${I.save}</button>
+              </div>
+            </div>
+            ${it.book ? `
+            <div class="filerow">
+              <div class="book-thumb" style="background:${it.cover}" aria-hidden="true"></div>
+              <div class="filerow-text"><b>${it.book.title}</b><small>Book · ${T} weeks · opens in the reader</small></div>
+              <div class="filerow-actions"><button type="button" class="btn-outline sm" data-action="open-workbook" data-page="${dayPage(c.n, curDay)}">Open</button></div>
+            </div>` : ''}
+          </div>
+          <section class="about">
+            <h2>${it.aboutTitle}</h2><p>${it.about}</p>
+            <div class="overline">${it.chipsLabel}</div>
+            <ul class="chips">${it.chips.map((b) => `<li>${b}</li>`).join('')}</ul>
+          </section>
+        </div>
+      </div>`;
+  }
+  const s2Pages = (s, i) => s.contents[i].pages || 2;
+
   function renderDetail() {
+    if (V2 && IT().id === 'study') return renderDetailV2();
     const it = IT(), cta = heroCTA();
     const cp = it.id === 'study' ? continuePage() : null;
     return `
@@ -334,7 +447,6 @@
             <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${crumb}</span>
           </nav>
           <span class="spacer"></span>
-          <button type="button" class="link-btn theater-btn" data-action="theater" aria-pressed="${state.theater}">${state.theater ? 'Exit theater' : 'Theater mode'}${I.external}</button>
         </header>
         <div class="video ${state.playing ? 'is-playing' : ''}" id="video" data-action="toggle-play" aria-label="Video player">
           <div class="video-bg"></div>
@@ -354,6 +466,7 @@
               <button type="button" class="sp-chip ${state.overlay.open ? 'is-on' : ''}" data-action="study-panel" aria-expanded="${state.overlay.open}" aria-label="Study panel (S)">${I.sizeNormal}<span>Study panel</span></button>
               <button type="button" class="ctrl-btn text" data-action="speed" aria-label="Playback speed">${speedLabel()}</button>
               <button type="button" class="ctrl-btn" data-action="cast" aria-label="Cast to a device" data-tip="Cast" data-tip-pos="top">${I.cast}</button>
+              <button type="button" class="ctrl-btn" data-action="theater" aria-pressed="${state.theater}" aria-label="${state.theater ? 'Exit theater mode' : 'Theater mode'} (T)" data-tip="${state.theater ? 'Exit theater mode (t)' : 'Theater mode (t)'}" data-tip-pos="top">${state.theater ? I.theaterExit : I.theater}</button>
               <button type="button" class="ctrl-btn text ${state.cc ? 'is-on' : ''}" data-action="cc" aria-pressed="${state.cc}" aria-label="Closed captions">CC</button>
               <button type="button" class="ctrl-btn" data-action="fullscreen" aria-label="Full screen">${document.fullscreenElement ? I.exitFullscreen : I.fullscreen}</button>
             </div>
@@ -379,15 +492,15 @@
   }
   function renderPlayerDetails(c) {
     const it = IT(), info = sessionInfo(c), R = it.resources || {};
-    const vgIndex = c.contents.findIndex((x) => x.kind === 'file' && /^Viewer guide/.test(x.title));
-    const guide = it.id === 'study' ? { i: 1, label: 'Leader guide (PDF)' } : R.files && R.files[0] ? { i: 0, label: `${R.files[0].title.split(' · ')[0]} (PDF)` } : null;
+    const vgIndex = c.contents.findIndex((x) => x.kind === 'file' && /^Discussion questions/.test(x.title));
+    const guide = it.id === 'study' ? { i: 1, label: 'Leader guide' } : R.files && R.files[0] ? { i: 0, label: R.files[0].title.split(' · ')[0] } : null;
     const tab = state.playerTab || 'overview';
     const chapters = info.chapters.map(([t, label]) => `<li><button type="button" class="chap" data-action="pl-seek" data-t="${t}" data-bind="chap"><span class="chap-t">${fmt(t)}</span><span>${label}</span></button></li>`).join('');
     const transcript = info.chapters.map(([t, label]) => `
       <li><button type="button" class="chap" data-action="pl-seek" data-t="${t}" data-bind="chap"><span class="chap-t">${fmt(t)}</span><span><b>${label}.</b> Placeholder transcript text for this part of the session. The real transcript will be added for testing.</span></button></li>`).join('');
     return `<div class="pl-details" id="pl-details">
       <div class="player-actions">
-        ${vgIndex >= 0 ? `<button type="button" class="btn-outline sm" data-action="open-file" data-n="${c.n}" data-i="${vgIndex}">Open viewer guide</button>` : ''}
+        ${vgIndex >= 0 ? `<button type="button" class="btn-outline sm" data-action="open-file" data-n="${c.n}" data-i="${vgIndex}">Discussion questions</button>` : ''}
         ${guide ? `<button type="button" class="btn-outline sm" data-action="res-open" data-src="file" data-i="${guide.i}">${guide.label}</button>` : ''}
         <button type="button" class="btn-outline sm" data-action="pl-note">${I.pen}<span>Add note at <span data-bind="note-time">${fmt(c.watched)}</span></span></button>
         <button type="button" class="btn-outline sm" data-action="share">Share</button>
@@ -428,13 +541,38 @@
     }).join('');
   }
 
+  /* Workbook = one chapter per week (session). Day 1–5 scroll inside the week;
+     the floating chevrons move between weeks. */
+  const DAY_WORDS = ['One', 'Two', 'Three', 'Four', 'Five'];
+  function wbWeekRange(n) {
+    const it = ITEMS.study, st = it.workbook.starts;
+    return { from: st[n - 1], to: (st[n] || it.workbook.pages + 1) - 1 };
+  }
   function renderWorkbook() {
     const it = ITEMS.study;
     const p = state.wbPage || continuePage().page;
-    const n = wbSessionOf(p), s = it.sessions[n - 1], day = wbDayOf(p);
-    const entries = it.notebook.filter((e) => e.src.kind === 'workbook' && e.src.page === p);
-    const hasReflect = entries.some((e) => e.type === 'response');
-    const next = it.sessions[n];
+    const n = wbSessionOf(p), s = it.sessions[n - 1], week = wbWeekRange(n);
+    const next = it.sessions[n], prevWeek = it.sessions[n - 2];
+    const titles = (typeof DAY_TITLES !== 'undefined' && DAY_TITLES[n]) || DAY_GENERIC;
+    let pages = '';
+    for (let d = 1; d <= 5; d++) {
+      const from = dayPage(n, d), to = d < 5 ? Math.max(from, dayPage(n, d + 1) - 1) : Math.max(from, week.to);
+      for (let pg = from; pg <= to; pg++) {
+        const entries = it.notebook.filter((e) => e.src.kind === 'workbook' && e.src.page === pg);
+        const responses = entries.filter((e) => e.type === 'response');
+        const first = pg === from;
+        pages += `
+          <section class="wb-page" id="wb-p-${pg}" data-page="${pg}" data-day="${d}">
+            ${isPageBookmarked('workbook', pg) ? RIBBON : ''}
+            ${first ? `<h2 class="wb-day">Day ${DAY_WORDS[d - 1]}</h2><div class="overline accent-text">${titles[d - 1]}</div>` : ''}
+            <p>${first ? 'Placeholder reading for today. ' : ''}This is placeholder workbook content for page ${pg}. The real study text will be added later in testing.</p>
+            ${pageEntriesHTML(entries.filter((e) => e.type !== 'response'))}
+            ${first ? '<blockquote class="pg-verse">“A placeholder verse appears here.”</blockquote>' : '<p>A short paragraph stands in for the day’s teaching. Read slowly and note anything that stands out to you.</p>'}
+            ${responses.length ? pageEntriesHTML(responses) : first ? `<div class="pg-reflect"><b>Reflect</b><p>Where have you noticed something new this week?</p><textarea rows="3" placeholder="Type your response here" aria-label="Your answer"></textarea></div>` : ''}
+            <div class="wb-pnum">p. ${pg}</div>
+          </section>`;
+      }
+    }
     return `
       <div class="player-view doc-view">
         <header class="player-head">
@@ -447,26 +585,43 @@
         </header>
         ${renderDocToolbar('workbook')}
         <div class="reader-wrap">
-          <article class="page-card" style="--fs:${FONT_STEPS[state.fontStep]}">
-            ${isPageBookmarked('workbook', p) ? RIBBON : ''}
-            <div class="overline accent-text">Session ${n} · Day ${day} of 5</div>
+          <article class="page-card wb-week" style="--fs:${FONT_STEPS[state.fontStep]}">
+            <div class="overline accent-text">Week ${n}</div>
             <h1 class="page-title">${s.title}</h1>
-            <p>This is placeholder reading content for page ${p} of the workbook. The real study text will be added later in testing.</p>
-            ${pageEntriesHTML(entries.filter((e) => e.type !== 'response'))}
-            <p>A short paragraph stands in for the day’s teaching. Read slowly and note anything that stands out to you.</p>
-            <blockquote class="pg-verse">“A placeholder verse appears here.”</blockquote>
-            <p>One more placeholder paragraph to fill out the page and give the reader something to scroll.</p>
+            ${pages}
             ${next ? `<button type="button" class="pg-video" data-action="wb-watch" data-n="${next.n}"><span class="pg-video-ico">${I.playSm}</span><span><b>Watch Session ${next.n} video</b><small>${next.title} · ${next.min} min</small></span></button>` : ''}
-            ${hasReflect ? pageEntriesHTML(entries.filter((e) => e.type === 'response')) : `
-              <div class="pg-reflect"><b>Reflect</b><p>Where have you noticed something new this week?</p><textarea rows="3" placeholder="Write your answer" aria-label="Your answer"></textarea></div>`}
-            <div class="page-num">${p}</div>
           </article>
-          <div class="page-nav">
-            <button type="button" class="btn-outline sm" data-action="wb-page" data-page="${p - 1}" ${p <= 1 ? 'disabled' : ''}>← Previous</button>
-            <button type="button" class="btn-outline sm" data-action="wb-page" data-page="${p + 1}" ${p >= it.workbook.pages ? 'disabled' : ''}>Next →</button>
-          </div>
+        </div>
+        <div class="float-nav">
+          <button type="button" class="float-chip" data-action="wb-week" data-dir="-1" ${prevWeek ? '' : 'disabled'} aria-label="${prevWeek ? `Previous week: Week ${n - 1} · ${esc(prevWeek.title)}` : 'No previous week'}" data-tip="${prevWeek ? `Week ${n - 1} · ${esc(prevWeek.title)}` : ''}" data-tip-pos="top">${I.back}</button>
+          <span class="page-pill" data-bind="wb-pill">p. ${p}</span>
+          <button type="button" class="float-chip" data-action="wb-week" data-dir="1" ${next ? '' : 'disabled'} aria-label="${next ? `Next week: Week ${n + 1} · ${esc(next.title)}` : 'No next week'}" data-tip="${next ? `Week ${n + 1} · ${esc(next.title)}` : ''}" data-tip-pos="top">${I.chevRight}</button>
         </div>
       </div>`;
+  }
+  // Scroll the week to a page (inside the same chapter)
+  function scrollWbTo(page, smooth) {
+    const main = $('#main'), el = $(`#wb-p-${page}`);
+    if (!el) return;
+    const tb = $('#doc-toolbar');
+    const off = el.getBoundingClientRect().top - main.getBoundingClientRect().top - (tb ? tb.offsetHeight : 0) - 8;
+    main.scrollTo({ top: main.scrollTop + off, behavior: smooth ? 'smooth' : 'auto' });
+  }
+  // As the reader scrolls, the current page (and day) follows along
+  function onWbScroll() {
+    if (state.view !== 'workbook') return;
+    const main = $('#main'), top = main.getBoundingClientRect().top + 140;
+    let pg = null;
+    $$('.wb-page', main).forEach((el) => { if (el.getBoundingClientRect().top <= top) pg = +el.dataset.page; });
+    if (pg == null) { const f = $('.wb-page', main); pg = f ? +f.dataset.page : null; }
+    if (pg == null || pg === state.wbPage) return;
+    const dayChanged = wbDayOf(pg) !== wbDayOf(state.wbPage || pg);
+    state.wbPage = pg;
+    const pill = $('[data-bind="wb-pill"]'); if (pill) pill.textContent = `p. ${pg}`;
+    renderToolbar(); renderPaneFoot(); refreshBookmarks();
+    if (V2 && dayChanged) { renderPaneBody(); v2RenderStepBar(); }
+    if (state.loc) state.loc = locSnapshot();
+    syncURL();
   }
 
   /* ---------- eBook reader ---------- */
@@ -495,10 +650,11 @@
             <p class="serif">One more short paragraph so the page has a natural length and a clear end.</p>
             <div class="page-num">${p}</div>
           </article>
-          <div class="page-nav">
-            <button type="button" class="btn-outline sm" data-action="ebook-page" data-page="${p - 1}" ${p <= 1 ? 'disabled' : ''}>← Previous</button>
-            <button type="button" class="btn-outline sm" data-action="ebook-page" data-page="${p + 1}" ${p >= it.pages ? 'disabled' : ''}>Next →</button>
-          </div>
+        </div>
+        <div class="float-nav">
+          <button type="button" class="float-chip" data-action="ebook-page" data-page="${p - 1}" ${p <= 1 ? 'disabled' : ''} aria-label="Previous page" data-tip="Previous page" data-tip-pos="top">${I.back}</button>
+          <span class="page-pill">p. ${p}</span>
+          <button type="button" class="float-chip" data-action="ebook-page" data-page="${p + 1}" ${p >= it.pages ? 'disabled' : ''} aria-label="Next page" data-tip="Next page" data-tip-pos="top">${I.chevRight}</button>
         </div>
       </div>`;
   }
@@ -530,7 +686,7 @@
   }
   function refreshBackBtn() {
     const label = backLabel();
-    $$('#main [data-action="nav-back"]').forEach((b) => { b.setAttribute('aria-label', label); b.dataset.tip = label; });
+    $$('[data-action="nav-back"]').forEach((b) => { b.setAttribute('aria-label', label); b.dataset.tip = label; });
   }
   function backLabel() {
     const e = state.history[state.history.length - 1];
@@ -608,6 +764,7 @@
     syncPulses();
     if (v === 'pdf') bindPdfScroll('main');
     trackLocation();
+    if (V2) v2AfterRender();
     refreshBackBtn();
     applyTheater();
     const f = $('.is-focus', main);
@@ -623,8 +780,8 @@
 
   function renderDock() {
     const dock = $('#pane-dock'), mini = $('#mini');
-    const showDock = state.docked && state.paneOpen;
-    const showMini = state.docked && !state.paneOpen;
+    const showDock = state.docked && state.paneOpen && !V2;
+    const showMini = state.docked && (!state.paneOpen || V2); // V2: the video always floats over the main view
     dock.hidden = !showDock;
     mini.hidden = !showMini;
     if (!state.docked) { dock.innerHTML = ''; mini.innerHTML = ''; return; }
@@ -675,6 +832,7 @@
         <div class="mini-video ${state.playing ? 'is-playing' : ''}">
           <div class="video-bg"></div>
           <div class="mini-grip" data-bind="mini-grip" aria-hidden="true"></div>
+          <div class="mini-resize" title="Drag to resize" aria-hidden="true"></div>
           <button type="button" class="center-btn sm" data-action="toggle-play" data-bind="play-btn" aria-label="${ppLabel}">${state.playing ? I.pause : I.play}</button>
           <button type="button" class="mini-btn mini-expand" data-action="dock-expand" aria-label="Expand video" data-tip="Expand video" data-tip-pos="bottom">${I.fullscreen}</button>
           <button type="button" class="mini-btn mini-close" data-action="dock-close" aria-label="Close video" data-tip="Close video" data-tip-pos="bottom-end">${I.close}</button>
@@ -692,8 +850,10 @@
     if (mini.hidden) return;
     // Layout offsets (relative to .workspace), so it also works under CSS zoom
     const m = $('#main');
-    const left = m.offsetLeft, right = m.offsetLeft + m.offsetWidth, bottom = m.offsetTop + m.offsetHeight;
-    const w = 320, h = mini.offsetHeight || 200;
+    const sb = $('#v2-stepbar'); // keep the mini-player above the V2 completion bar
+    const left = m.offsetLeft, right = m.offsetLeft + m.offsetWidth, bottom = m.offsetTop + m.offsetHeight - (sb ? sb.offsetHeight : 0);
+    const w = state.miniW, h = mini.offsetHeight || Math.round(w * 9 / 16);
+    mini.style.width = w + 'px';
     let x, y;
     if (state.mini) { x = state.mini.x; y = state.mini.y; }
     else { x = right - w - 16; y = bottom - h - 16; }
@@ -707,6 +867,25 @@
   document.addEventListener('pointerdown', (e) => {
     const mini = e.target.closest('#mini');
     if (!mini || e.target.closest('button')) return;
+    const grip = e.target.closest('.mini-resize');
+    if (grip) { // resize from the top-left corner, keeping the bottom-right corner anchored
+      e.preventDefault();
+      const s0 = { x: e.clientX, w: state.miniW, l: mini.offsetLeft, t: mini.offsetTop, h: mini.offsetHeight };
+      grip.setPointerCapture(e.pointerId);
+      const m = $('#main');
+      const maxMini = Math.min(640, m.offsetWidth - 32);
+      const mv = (ev) => {
+        const w = Math.round(Math.max(320, Math.min(maxMini, s0.w + (s0.x - ev.clientX))));
+        const h = Math.round(w * 9 / 16) + (s0.h - Math.round(s0.w * 9 / 16));
+        state.miniW = w;
+        state.mini = { x: s0.l + s0.w - w, y: s0.t + s0.h - h };
+        positionMini();
+      };
+      const upr = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', upr); };
+      grip.addEventListener('pointermove', mv);
+      grip.addEventListener('pointerup', upr);
+      return;
+    }
     const start = { x: e.clientX, y: e.clientY, l: mini.offsetLeft, t: mini.offsetTop };
     mini.setPointerCapture(e.pointerId);
     mini.classList.add('is-dragging');
@@ -726,7 +905,7 @@
     $('#pane-sizes').innerHTML = Object.entries(RANGES).map(([k, r], i, arr) => `
       <button type="button" class="size-btn" data-action="pane-width" data-range="${k}" aria-label="${r.label} (${r.def}px)" data-tip="${r.label}" data-tip-pos="${i === arr.length - 1 ? 'bottom-end' : 'bottom'}">${I[r.icon]}</button>`).join('');
     $('#strip').innerHTML = `
-      <button type="button" class="strip-toggle" id="pane-toggle" data-action="pane-toggle" aria-controls="pane" data-tip-pos="left"></button>
+      <button type="button" class="strip-toggle" id="pane-toggle" data-action="pane-toggle" aria-controls="pane" data-tip-pos="${V2 ? 'right' : 'left'}"></button>
       <button type="button" class="strip-ring" id="strip-ring" data-action="pane-tab" data-tab="sessions" aria-controls="pane">
         <span class="ring-wrap">
           <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
@@ -786,10 +965,17 @@
     d.setAttribute('aria-valuenow', state.paneW);
     d.setAttribute('aria-valuetext', `${state.paneW} pixels, ${RANGES[r].label}`);
     if (!$('#mini').hidden) positionMini();
-    fitPdf('pane'); fitPdf('main');
+    fitPdf('pane'); fitPdf('main'); fitPdf('doc');
   }
 
+  // V2: when the main view + right document pane leave too little room, the left pane opens as an overlay
+  function v2PaneMode() {
+    if (!V2) return;
+    const room = winW() - 56 - state.paneW - (state.docPdf ? (state.docW || 440) : 0);
+    $('.app').classList.toggle('pane-overlay', !!state.docPdf && room < 720);
+  }
   function updateChrome() {
+    v2PaneMode();
     const pane = $('#pane');
     pane.classList.toggle('is-open', state.paneOpen);
     pane.setAttribute('aria-hidden', String(!state.paneOpen));
@@ -826,9 +1012,10 @@
       $('#ring-label').innerHTML = `Chapter ${ch.n}<br>of ${it.chapters.length}`;
       $('#strip-ring').setAttribute('aria-label', `Chapter ${ch.n} of ${it.chapters.length}. ${state.paneOpen && state.tab === 'sessions' ? 'Close' : 'Open'} Contents`);
     } else {
-      $('#ring-num').textContent = it.current;
-      $('#ring-label').innerHTML = `Session ${it.current}<br>of ${TOTAL()}`;
-      $('#strip-ring').setAttribute('aria-label', `Session ${it.current} of ${TOTAL()}, ${Math.round(pct * 100)}% complete. ${state.paneOpen && state.tab === 'sessions' ? 'Close' : 'Open'} Sessions`);
+      // Ring shows sessions completed (number) and overall completion (arc)
+      $('#ring-num').textContent = doneCount();
+      $('#ring-label').innerHTML = '';
+      $('#strip-ring').setAttribute('aria-label', `${doneCount()} of ${TOTAL()} sessions complete, ${Math.round(pct * 100)}% of the study. ${state.paneOpen && state.tab === 'sessions' ? 'Close' : 'Open'} Sessions`);
     }
   }
 
@@ -847,7 +1034,7 @@
       d.setPointerCapture(e.pointerId);
       const startX = e.clientX, startW = state.paneW;
       document.body.classList.add('is-resizing');
-      const move = (ev) => setPaneW(startW + (startX - ev.clientX), false);
+      const move = (ev) => setPaneW(startW + (V2 ? ev.clientX - startX : startX - ev.clientX), false);
       const up = () => {
         document.body.classList.remove('is-resizing');
         d.removeEventListener('pointermove', move);
@@ -871,6 +1058,7 @@
       syncURL();
     } else applyWidth();
     positionMini();
+    v2PaneMode();
   });
 
   /* =====================================================================
@@ -879,6 +1067,7 @@
   const liveLabel = () => (state.playing ? 'Playing' : 'Paused');
   function rowSub(s) {
     const it = IT();
+    if (V2) return s.n === it.current && !s.done ? (s.watched > 0 || isLoaded(s) ? 'In progress' : 'Up next') : null;
     if (s.n === it.current && !s.done) {
       if (isLoaded(s)) return `Now playing · ${minsLeft(s)} min left`;
       if (s.watched > 0) return `In progress · ${minsLeft(s)} min left`;
@@ -933,13 +1122,15 @@
     const status = s.done ? `<span class="sess-status done" aria-label="Completed">${I.check}</span>`
       : `<span class="sess-status ${isCur ? 'current' : ''}" aria-label="Session ${s.n}, ${isCur ? 'current' : 'not started'}">${s.n}</span>`;
     const nItems = 1 + s.contents.length;
-    const prog = sub && s.watched > 0 && s.watched < s.secs ? `<span class="mini-bar row-bar w-not-compact"><i data-bind="row-fill" style="width:${(s.watched / s.secs) * 100}%"></i></span>` : '';
+    const prog = !V2 && sub && s.watched > 0 && s.watched < s.secs ? `<span class="mini-bar row-bar w-not-compact"><i data-bind="row-fill" style="width:${(s.watched / s.secs) * 100}%"></i></span>` : '';
+    const v2Count = V2 && expandable ? v2CountLabel(s) : null;
     const meta = sub
-      ? `<small class="accent"><span class="w-compact" data-bind="row-sub-c">${s.watched > 0 && !s.done ? `${minsLeft(s)} min left` : `${s.min} min`}</span><span class="w-not-compact" data-bind="row-sub">${sub}</span></small>${prog}`
+      ? `<small class="accent"><span class="w-compact" ${V2 ? '' : 'data-bind="row-sub-c"'}>${V2 ? sub : s.watched > 0 && !s.done ? `${minsLeft(s)} min left` : `${s.min} min`}</span><span class="w-not-compact" data-bind="row-sub">${sub}</span></small>${prog}`
+      : v2Count ? `<small><span class="w-compact">${s.min} min</span><span class="w-not-compact">${s.min} min · ${v2Count}</span></small>`
       : `<small><span class="w-compact">${s.min} min</span><span class="w-normal">${s.min} min${s.done && !expandable ? ' · Watched' : ''}${expandable ? ` · ${nItems} items` : ''}</span><span class="w-wide">${s.min} min${s.done ? ' · Watched' : ''}${counts(s)}</span></small>`;
     const text = `<span class="sess-text"><b>${s.title}</b><span class="sess-summary w-wide">${s.summary}</span>${s.time ? `<small class="sess-when">${s.time} · ${s.speaker}</small>` : ''}${meta}</span>`;
     const cls = `sess ${isCur ? 'is-current' : ''} ${open ? 'is-open' : ''}`;
-    const thumb = `<span class="thumb" style="background:${s.thumb}"></span>`;
+    const thumb = V2 ? '' : `<span class="thumb" style="background:${s.thumb}"></span>`; // V2: thumbnails only on video items
     if (!expandable) {
       return `<li class="${cls}"><button type="button" class="sess-row" data-action="${isLoaded(s) ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${isLoaded(s) ? (state.playing ? 'Pause' : 'Resume') : 'Play'} ${esc(s.title)}">${status}${thumb}${text}${isLoaded(s) ? '<span class="play-dot" aria-hidden="true"></span>' : ''}<span class="row-play" aria-hidden="true">${isLoaded(s) && state.playing ? I.pause : I.playSm}</span></button></li>`;
     }
@@ -950,13 +1141,14 @@
       <div class="sess-head">
         <button type="button" class="sess-row" data-action="toggle-session" data-n="${s.n}" aria-expanded="${open}" aria-controls="sess-${s.n}-items">${status}${thumb}${text}<span class="hover-slot" aria-hidden="true"></span><span class="chev" aria-hidden="true">${I.chevron}</span></button>
         ${isLoaded(s) ? `<button type="button" class="play-dot-btn ${state.playing ? '' : 'is-paused'}" data-action="toggle-play" aria-label="${state.playing ? 'Pause' : 'Resume'} ${esc(s.title)}"><span class="play-dot"></span></button>` : ''}
-        ${!isLoaded(s) ? `<button type="button" class="hover-play" data-action="play-session" data-n="${s.n}" aria-label="Play ${esc(s.title)}">${I.playSm}</button>`
+        ${V2 ? '' : !isLoaded(s) ? `<button type="button" class="hover-play" data-action="play-session" data-n="${s.n}" aria-label="Play ${esc(s.title)}">${I.playSm}</button>`
           : !state.playing ? `<button type="button" class="hover-play" data-action="toggle-play" aria-label="Resume ${esc(s.title)}">${I.playSm}</button>` : ''}
       </div>
-      <ul class="ci-list ${moreOpen ? 'show-more' : ''}" id="sess-${s.n}-items" ${open ? '' : 'hidden'}>
+      ${V2 ? `<div class="ci-list v2-items" id="sess-${s.n}-items" ${open ? '' : 'hidden'}>${renderV2Items(s)}</div></li>` : ''}
+      ${V2 ? '' : `<ul class="ci-list ${moreOpen ? 'show-more' : ''}" id="sess-${s.n}-items" ${open ? '' : 'hidden'}>
         ${videoRow(s)}${s.contents.map((x, i) => contentRow(s, x, i, i >= MORE_AFTER)).join('')}
         ${more > 0 && !moreOpen ? `<li class="ci-more w-not-wide"><button type="button" class="link-btn more-link" data-action="ci-more" data-n="${s.n}"><span class="w-compact">+${more} more</span><span class="w-normal">+${more} more · ${hidden.map((x) => x.title).join(', ')}</span></button></li>` : ''}
-      </ul></li>`;
+      </ul></li>`}`;
   }
   function upNextCard() {
     const it = IT(), c = cur();
@@ -976,7 +1168,7 @@
       ? `<ol class="days">${it.days.map((d) => `<li class="day"><h3 class="day-head">${d.label}</h3><ol class="sess-list">${S.slice(d.from - 1, d.to).map(sessionRow).join('')}</ol></li>`).join('')}</ol>`
       : `<ol class="sess-list">${S.map(sessionRow).join('')}</ol>`;
     return `<div class="sess-top"><span>${S.length} sessions · ${done} complete${it.days ? ` · ${it.days.length} days` : ''}</span>
-      <div class="bar" aria-hidden="true"><i style="width:${(done / S.length) * 100}%"></i></div><span class="pct">${Math.round((done / S.length) * 100)}%</span></div>${list}${upNextCard()}`;
+      <div class="bar" aria-hidden="true"><i style="width:${(done / S.length) * 100}%"></i></div><span class="pct">${Math.round((done / S.length) * 100)}%</span></div>${list}`; // Up next card removed for now (upNextCard() kept for later)
   }
   function renderContentsTab() {
     const it = ITEMS.ebook, cc = chapterOf(state.page);
@@ -1239,7 +1431,7 @@
     if (d.src === 'file') return { ...R.files[+d.i], id: Object.keys(PDF_IDS).find((k) => PDF_IDS[k] === +d.i) };
     if (d.src === 'extra') return R.extras.find((g) => g.n === +d.g).items[+d.i];
     if (d.src === 'intro') return { kind: 'video', intro: true, title: 'Introduction video' };
-    if (d.src === 'vguide') return { kind: 'pdf', title: `Viewer guide · session ${d.n}`, meta: 'PDF · 210 KB', pages: 6 };
+    if (d.src === 'vguide') return { kind: 'pdf', title: `Discussion questions · session ${d.n}`, meta: 'PDF · 210 KB', pages: 2 };
     if (d.src === 'session') {
       const x = it.sessions[+d.n - 1].contents[+d.i];
       return x.kind === 'extra' ? { kind: 'video', title: x.title, secs: x.secs, meta: x.meta, session: +d.n, i: +d.i } : { kind: 'pdf', title: x.title, pages: x.pages, meta: x.sub };
@@ -1263,8 +1455,51 @@
     if (cur0) { if (html) cur0.outerHTML = html; else cur0.remove(); }
     else if (html) { const bar = $('.pdf-bar', body); if (bar) bar.insertAdjacentHTML('afterend', html); else body.insertAdjacentHTML('afterbegin', html); }
   }
+  /* Discussion questions (formerly "viewer guide"): structured like the real ones —
+     before the video, video notes (fill in the blank), this week's study, conversation guide, pray.
+     All wording is placeholder. */
+  const NUM_WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
+  function dqPages(title) {
+    const m = /^Discussion questions · session (\d+)/.exec(title || '');
+    if (!m) return null;
+    const n = +m[1], it = IT(), s = it.sessions[n - 1];
+    if (!s) return null;
+    const box = '<textarea class="dq-box" rows="2" placeholder="Type your response here" aria-label="Your response"></textarea>';
+    const blank = (before, after) => `<p class="dq-blank">${before} <span class="dq-line"></span>${after ? ` ${after}` : ''}</p>${box}`;
+    const q = (text) => `<p class="dq-q"><span class="dq-tri">▶</span>${text}</p>${box}`;
+    const verse = n === 4 ? { text: 'Speak; for thy servant heareth.', ref: '1 Samuel 3:10 (KJV)' } : { text: 'A short placeholder memory verse for this week appears here.', ref: 'Placeholder reference' };
+    return [
+      `<div class="dq-band">Discussion questions | Session ${NUM_WORDS[n - 1] || n}</div>
+       <h3 class="dq-title">${esc(s.title)}</h3>
+       <p class="dq-intro">This past week you worked through the Session ${NUM_WORDS[n - 1] || n} personal study. If you weren’t able to, that’s okay — you can still follow along, join the discussion and watch the video. Placeholder introduction.</p>
+       <h4 class="dq-h">Before the video</h4><p class="dq-em">Welcome and prayer</p>
+       <h4 class="dq-h">Video notes</h4>
+       ${blank('Placeholder fill-in note: God speaks to us when we learn to', '.')}
+       ${blank('Placeholder: hearing God starts with a willing', '.')}
+       ${blank('1. Placeholder theme: God speaks through', '.')}
+       ${blank('2. Placeholder theme: what God says never contradicts', '.')}
+       ${blank('3. Placeholder theme: God speaks to reveal His', '.')}
+       <p class="dq-aside">If you want to review what you just watched, a written summary of this video will be available. Placeholder note.</p>
+       <h4 class="dq-h">From this week’s study</h4>
+       <p>As a group, review this week’s memory verse.</p>
+       <p class="dq-verse">“${verse.text}”<br><span>${verse.ref}</span></p>`,
+      `<h4 class="dq-h">Review Session ${NUM_WORDS[n - 1] || n} personal study</h4>
+       <p class="dq-day"><b>From Day One:</b> Placeholder question about what you noticed in this week’s reading.</p>${box}
+       <p class="dq-day"><b>From Day Two:</b> Placeholder question connecting a passage to your own week.</p>${box}
+       <p class="dq-day"><b>From Day Three:</b> Placeholder question about how you respond when God speaks.</p>${box}
+       <h4 class="dq-h">Conversation guide</h4>
+       ${q('Placeholder: Why did you choose to do this study?')}
+       ${q('Placeholder: How would you describe what it looks like to listen to God?')}
+       ${q('Placeholder: What makes it hard to believe God is speaking to you?')}
+       ${q('Placeholder: Where have you seen God at work since the group last met?')}
+       <h4 class="dq-h">Pray</h4>
+       <p>Take turns sharing one thing you want to hear from God about this week, then pray for each other. Placeholder prompt.</p>${box}`
+    ];
+  }
   function renderPdf(p = state.pdf, scope = 'pane') {
-    const pages = Array.from({ length: p.pages }, (_, i) => `
+    const custom = dqPages(p.title);
+    const pages = Array.from({ length: p.pages }, (_, i) => custom && custom[i] ? `
+      <div class="pdf-page dq" data-page="${i + 1}">${isPageBookmarked('pdf', i + 1, p.title) ? RIBBON : ''}${custom[i]}<span class="pdf-pnum">${i + 1}</span></div>` : `
       <div class="pdf-page" data-page="${i + 1}">${isPageBookmarked('pdf', i + 1, p.title) ? RIBBON : ''}
         ${i === 0 ? `<div class="overline accent-text">${esc(p.title)}</div><h3>${esc(p.title)}</h3><p class="pdf-src">${esc(p.sub)}</p>
           <p>Placeholder content for this file. The real document will be added for testing.</p>`
@@ -1283,7 +1518,7 @@
           <button type="button" class="icon-btn sm" data-action="download" aria-label="Save to computer" data-tip="Save to computer" data-tip-pos="bottom-end">${I.save}</button></span></div>${playingBanner()}` : '';
     return `${bar}<div class="pdf-scroll" id="pdf-scroll-${scope}"><div class="pdf-pages">${pages}</div></div>`;
   }
-  const pdfDoc = (scope) => (scope === 'main' ? state.mainPdf : state.pdf);
+  const pdfDoc = (scope) => (scope === 'main' ? state.mainPdf : scope === 'doc' ? state.docPdf : state.pdf);
   function fitPdf(scope) {
     const sc = $(`#pdf-scroll-${scope}`), doc = pdfDoc(scope);
     if (!sc || !doc) return;
@@ -1312,6 +1547,7 @@
       if (n === d.page) return;
       d.page = n;
       if (scope === 'pane') { const el = $('[data-bind="pdf-page"]', sc.parentElement); if (el) el.textContent = n; }
+      else if (scope === 'doc') { const el = $('[data-bind="doc-page"]'); if (el) el.textContent = n; }
       else { const el = $('[data-bind="main-pdf-page"]'); if (el) el.textContent = n; renderToolbar(); renderPaneFoot(); }
       refreshBookmarks();
     }, { passive: true });
@@ -1356,7 +1592,11 @@
   }
   const RIBBON = '<span class="page-ribbon" aria-label="Bookmarked page"></span>';
   function refreshRibbons() {
-    const card = $('#main .page-card');
+    $$('#main .wb-page').forEach((pg) => {
+      const on = isPageBookmarked('workbook', +pg.dataset.page), r = $('.page-ribbon', pg);
+      if (on && !r) pg.insertAdjacentHTML('afterbegin', RIBBON); else if (!on && r) r.remove();
+    });
+    const card = state.view === 'reader' ? $('#main .page-card') : null;
     if (card) {
       const on = state.view === 'workbook' ? isPageBookmarked('workbook', state.wbPage || continuePage().page) : state.view === 'reader' ? isPageBookmarked('ebook', state.page) : false;
       const r = $('.page-ribbon', card);
@@ -1390,7 +1630,7 @@
       menu = `<div class="tb-menu" role="menu" data-action="noop">${Array.from({ length: state.mainPdf.pages }, (_, i) => `<button type="button" role="menuitem" class="${(state.mainPdf.page || 1) === i + 1 ? 'is-on' : ''}" data-action="tb-goto-page" data-page="${i + 1}"><span class="tb-thumb"></span>Page ${i + 1}</button>`).join('')}</div>`;
     } else if (menuOpen === 'contents') {
       const rows = kind === 'workbook'
-        ? ITEMS.study.sessions.map((s, i) => { const p = ITEMS.study.workbook.starts[i]; return `<button type="button" role="menuitem" class="${wbSessionOf(state.wbPage || 59) === s.n ? 'is-on' : ''}" data-action="wb-page" data-page="${p}"><span>Session ${s.n} · ${s.title}</span><small>p. ${p}</small></button>`; })
+        ? ITEMS.study.sessions.map((s, i) => { const p = ITEMS.study.workbook.starts[i]; return `<button type="button" role="menuitem" class="${wbSessionOf(state.wbPage || 59) === s.n ? 'is-on' : ''}" data-action="wb-page" data-page="${p}"><span>Week ${s.n} · ${s.title}</span><small>p. ${p}</small></button>`; })
         : ITEMS.ebook.chapters.map((c) => `<button type="button" role="menuitem" class="${chapterOf(state.page).n === c.n ? 'is-on' : ''}" data-action="ebook-page" data-page="${c.page}"><span>${c.n} · ${c.title}</span><small>p. ${c.page}</small></button>`);
       menu = `<div class="tb-menu tb-menu-wide" role="menu" data-action="noop">${rows.join('')}</div>`;
     }
@@ -1402,6 +1642,7 @@
       ${isPdf ? `<span class="pdf-zoom"><button type="button" class="icon-btn xs" data-action="pdf-zoom" data-scope="main" data-d="-10" aria-label="Zoom out">${I.minus}</button><span data-bind="pdf-zoom">${state.mainPdf.zoom}%</span><button type="button" class="icon-btn xs" data-action="pdf-zoom" data-scope="main" data-d="10" aria-label="Zoom in">${I.plus}</button></span>` : ''}
       ${isPdf ? '' : `<span class="pdf-zoom" role="group" aria-label="Text size"><button type="button" class="icon-btn xs" data-action="font-size" data-d="-1" aria-label="Smaller text" ${state.fontStep <= 0 ? 'disabled' : ''}><small>A</small></button><button type="button" class="icon-btn xs" data-action="font-size" data-d="1" aria-label="Larger text" ${state.fontStep >= FONT_STEPS.length - 1 ? 'disabled' : ''}>A</button></span>`}
       <span class="tb-title">${esc(title)}</span>
+      ${isPdf && V2 && state.docked ? `<button type="button" class="tb-btn" data-action="v2-beside" data-tip="Put this beside the video" data-tip-pos="bottom">${I.sizeNormal}<span>Open beside video</span></button>` : ''}
       ${isPdf ? `<span class="tb-right"><span class="head-meta">Page <span data-bind="main-pdf-page">${state.mainPdf.page || 1}</span> of ${state.mainPdf.pages}</span>${bookmarkBtn('main')}
         <button type="button" class="icon-btn sm" data-action="print" aria-label="Print" data-tip="Print" data-tip-pos="bottom">${I.print}</button>
         <button type="button" class="icon-btn sm" data-action="download" aria-label="Save to computer" data-tip="Save to computer" data-tip-pos="bottom-end">${I.save}</button></span>` : `<span class="tb-right"><span class="head-meta">Page ${kind === 'workbook' ? (state.wbPage || continuePage().page) : state.page} of ${kind === 'workbook' ? ITEMS.study.workbook.pages : ITEMS.ebook.pages}</span>${bookmarkBtn('main')}</span>`}
@@ -1537,6 +1778,7 @@
     if (!state.clip) {
       const it = MI(), c = MCUR();
       c.done = true; c.watched = c.secs;
+      if (V2) { v2DoneSet().add(`video-${c.n}`); v2RenderStepBar(); }
       if (it.sessions[c.n]) {
         state.upNext = { n: c.n + 1, left: UPNEXT_SECS };
         upTimer = setInterval(() => {
@@ -1671,6 +1913,7 @@
     if (!silent) { $('#pane').classList.remove('no-anim'); renderPaneBody(); updateChrome(); syncURL(); }
   }
   function openPdf(doc, context) {
+    if (V2) return v2OpenDoc(doc, context);
     if (state.theater) { state.theater = false; state.overlay.open = false; if (document.fullscreenElement) document.exitFullscreen(); renderMain(); }
     if (!state.pdfPrev) state.pdfPrev = { tab: state.tab, w: state.paneW };
     state.pdf = { id: doc.id || null, title: doc.title, sub: context, pages: doc.pages || 1, zoom: 100 };
@@ -1692,11 +1935,22 @@
   }
   function openWorkbook(page, focusId) {
     if (state.item !== 'study') return;
-    leavePlayerForBook();
+    const sameWeek = state.view === 'workbook' && wbSessionOf(page) === wbSessionOf(state.wbPage || continuePage().page);
     state.backTo = null;
-    state.wbPage = page;
     state.focus = focusId || null;
+    if (sameWeek && !focusId) {
+      state.wbPage = page;
+      scrollWbTo(page, true);
+      const pill = $('[data-bind="wb-pill"]'); if (pill) pill.textContent = `p. ${page}`;
+      renderToolbar(); renderPaneFoot(); refreshBookmarks();
+      if (V2) { renderPaneBody(); v2RenderStepBar(); }
+      syncURL();
+      return;
+    }
+    leavePlayerForBook();
+    state.wbPage = page;
     goView('workbook');
+    if (!focusId) requestAnimationFrame(() => scrollWbTo(page));
   }
   function openReader(page, focusId) {
     state.page = Math.min(ITEMS.ebook.pages, Math.max(1, page));
@@ -1821,6 +2075,9 @@
     // Clicking the padding of a session item row acts like clicking the row
     if (e.target.classList && e.target.classList.contains('ci')) { const m = $('.ci-main', e.target); if (m) m.click(); return; }
     const el = e.target.closest('[data-action]');
+    state.openFrom = e.target.closest('#pane') ? 'pane' : e.target.closest('#main') ? 'main' : e.target.closest('#docpane') ? 'doc' : null;
+    // V2 overlay pane: clicking outside it closes it (the click still does its job)
+    if (V2 && state.paneOpen && $('.app').classList.contains('pane-overlay') && !e.target.closest('#pane, #strip, #pane-divider, #tip-layer, .toast')) setPaneOpen(false);
     if (!e.target.closest('.nb-menu') && !(el && /^nb-(menu|viewmenu)$/.test(el.dataset.action))) {
       if (closeMenus() && (!el || el.dataset.action === 'noop')) return;
     }
@@ -1842,6 +2099,24 @@
         return backToDetail();
       case 'back-detail': return backToDetail();
       case 'nav-back': return navBack();
+      case 'v2-open': return v2Open(el.dataset);
+      case 'v2-author-extras': { // open Resources › Author extras on this session; back returns here
+        state.resFrom = state.tab; state.tab = 'resources'; state.resView = 'extras'; state.resGroup = n;
+        $('#pane-body').scrollTop = 0; renderPaneBody(); updateChrome(); syncURL(); return;
+      }
+      case 'v2-detail-session': { // detail page → open the Sessions pane on that session
+        it.expanded.add(n); state.tab = 'sessions';
+        if (!state.paneOpen) setPaneOpen(true);
+        renderPaneBody(); updateChrome(); syncURL();
+        const li = $(`#sess-${n}-items`); if (li) li.closest('.sess').scrollIntoView({ block: 'start', behavior: 'smooth' });
+        return;
+      }
+      case 'v2-complete': return v2ToggleComplete(el.dataset.key);
+      case 'v2-step': return v2GoKey(el.dataset.key);
+      case 'v2-extras': { if (!it.v2Extras) it.v2Extras = new Set(); const k = n; if (it.v2Extras.has(k)) it.v2Extras.delete(k); else it.v2Extras.add(k); return renderPaneBody(); }
+      case 'v2-doc-close': return v2CloseDoc();
+      case 'v2-doc-main': return v2DocToMain();
+      case 'v2-beside': return v2BesideVideo();
       case 'pl-tab': {
         state.playerTab = el.dataset.tab;
         const d = $('#pl-details');
@@ -1912,7 +2187,7 @@
       case 'pdf-zoom': {
         const scope = el.dataset.scope, doc = pdfDoc(scope);
         doc.zoom = Math.min(200, Math.max(50, doc.zoom + parseInt(el.dataset.d, 10)));
-        $$('[data-bind="pdf-zoom"]', scope === 'main' ? $('#main') : $('#pane')).forEach((x) => (x.textContent = doc.zoom + '%'));
+        $$('[data-bind="pdf-zoom"]', scope === 'main' ? $('#main') : scope === 'doc' ? $('#docpane') : $('#pane')).forEach((x) => (x.textContent = doc.zoom + '%'));
         fitPdf(scope);
         return;
       }
@@ -1991,7 +2266,12 @@
         return;
       }
       case 'open-workbook': return openWorkbook(parseInt(el.dataset.page, 10));
-      case 'wb-page': state.tbMenu = null; state.wbPage = parseInt(el.dataset.page, 10); state.focus = null; renderMain(); renderPaneFoot(); syncURL(); return;
+      case 'wb-page': state.tbMenu = null; return openWorkbook(parseInt(el.dataset.page, 10));
+      case 'wb-week': {
+        const n0 = wbSessionOf(state.wbPage || continuePage().page), t = n0 + parseInt(el.dataset.dir, 10);
+        if (t < 1 || t > ITEMS.study.sessions.length) return;
+        return openWorkbook(ITEMS.study.workbook.starts[t - 1]);
+      }
       case 'ebook-page': state.tbMenu = null; return openReader(parseInt(el.dataset.page, 10));
       case 'toggle-bookmark': return toggleBookmark(el.dataset.scope || 'main');
       case 'open-file': return openPdf(it.sessions[n - 1].contents[parseInt(el.dataset.i, 10)], `${it.title} · Session ${n}`);
@@ -2036,7 +2316,10 @@
 
       /* Resources */
       case 'res-view': state.resView = el.dataset.v; state.resGroup = null; $('#pane-body').scrollTop = 0; renderPaneBody(); renderPaneHead(); return;
-      case 'res-back': state.resView = null; renderPaneBody(); renderPaneHead(); return;
+      case 'res-back':
+        state.resView = null;
+        if (state.resFrom) { state.tab = state.resFrom; state.resFrom = null; renderPaneBody(); updateChrome(); syncURL(); return; }
+        renderPaneBody(); renderPaneHead(); return;
       case 'res-group': { const g = parseInt(el.dataset.g, 10), openG = state.resGroup == null ? it.current : state.resGroup; state.resGroup = openG === g ? -1 : g; return renderPaneBody(); }
       case 'res-play': {
         const x = resolveRes(el);
@@ -2072,6 +2355,9 @@
       if (!state.playing && !state.ended) setPlaying(true);
       return;
     }
+    if ((e.key === 't' || e.key === 'T') && !e.metaKey && !e.ctrlKey && !e.shiftKey && !typing && state.view === 'player') {
+      e.preventDefault(); state.theater = !state.theater; if (!state.theater) state.overlay.open = false; renderMain(); updateChrome(); syncURL(); return;
+    }
     if ((e.key === 's' || e.key === 'S') && !e.metaKey && !e.ctrlKey && !e.shiftKey && !typing && state.view === 'player' && (state.theater || document.fullscreenElement)) { e.preventDefault(); return toggleOverlay(); }
     if (e.key === 'Escape' && state.overlay.open && !document.fullscreenElement) { toggleOverlay(false); return; }
     if (e.key === 'Escape') {
@@ -2086,7 +2372,282 @@
   });
 
   // Refit PDF pages once the pane finishes animating to a new width
-  $('#pane').addEventListener('transitionend', (e) => { if (e.propertyName === 'width') { fitPdf('pane'); fitPdf('main'); positionMini(); } });
+  $('#pane').addEventListener('transitionend', (e) => { if (e.propertyName === 'width') { fitPdf('pane'); fitPdf('main'); fitPdf('doc'); positionMini(); } });
+
+
+  /* =====================================================================
+     V2 LAYOUT — sessions pane on the left; the main view shows whichever
+     session piece is selected; documents opened from the video open in a
+     right-hand pane (and the left pane collapses to make room)
+     ===================================================================== */
+  const DAY_TITLES = {
+    4: ['God speaks', 'Through the Bible', 'Hearing His voice', 'Through prayer', 'Through circumstances']
+  };
+  const DAY_GENERIC = ['Opening the week', 'Going deeper', 'Listening well', 'Responding', 'Looking back'];
+  function v2ActiveKey() {
+    const v = state.view;
+    if (v === 'player') return state.clip ? `extra-${state.clip.n}-${state.clip.i}` : `video-${IT().current}`;
+    if (v === 'pdf' && state.mainPdf && state.mainPdf.key) return state.mainPdf.key;
+    if (v === 'workbook') { const p = state.wbPage || continuePage().page; return `day-${wbSessionOf(p)}-${wbDayOf(p)}`; }
+    return null;
+  }
+  const v2St = {
+    done: () => `<span class="v2-st is-done">${I.check}</span>`,
+    open: () => '<span class="v2-st is-open"></span>',
+    part: (f) => `<span class="v2-st"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border)" stroke-width="2"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round" stroke-dasharray="37.7" stroke-dashoffset="${37.7 * (1 - f)}" transform="rotate(-90 8 8)"/></svg></span>`
+  };
+  function v2Item(o) {
+    // o: { key, kind, n, d, i, page, st, title, sub, thumb, bar }
+    const active = v2ActiveKey() === o.key;
+    return `<button type="button" class="v2-item ${active ? 'is-active' : ''}" data-action="v2-open" data-kind="${o.kind}" data-n="${o.n}" ${o.i != null ? `data-i="${o.i}"` : ''} ${o.page ? `data-page="${o.page}"` : ''} aria-current="${active}">
+      ${active ? '<span class="v2-st is-now"><span class="play-dot"></span></span>' : o.st}
+      ${o.thumb ? `<span class="v2-thumb w-not-compact" style="background:${o.thumb}"><span>${I.playSm}</span></span>` : ''}
+      <span class="v2-text"><b>${esc(o.title)}</b>${o.sub ? `<small>${o.sub}</small>` : ''}${o.bar != null ? `<span class="mini-bar"><i style="width:${o.bar * 100}%"></i></span>` : ''}</span>
+    </button>`;
+  }
+  /* --- V2: what's in each session, in order (also drives the completion / continue bar) --- */
+  function v2Pieces(s) {
+    const it = IT(), R = it.resources || {};
+    const vg = s.contents.findIndex((x) => x.kind === 'file' && /^Discussion questions/.test(x.title));
+    const author = it.id === 'study' && R.extras ? (R.extras.find((g) => g.n === s.n) || { items: [] }).items : null;
+    const authorTitles = new Set((author || []).map((x) => x.title));
+    const others = s.contents.map((x, i) => ({ x, i })).filter(({ x, i }) => x.kind !== 'reading' && i !== vg && !authorTitles.has(x.title));
+    const reading = it.id === 'study' && readingFor(s);
+    const days = reading ? [1, 2, 3, 4, 5].map((d) => ({ d, page: dayPage(s.n, d), title: `Day ${d} · ${(DAY_TITLES[s.n] || DAY_GENERIC)[d - 1]}` })) : [];
+    // Ordered steps for "continue": video → discussion questions → group files → Day 1–5
+    const steps = [{ key: `video-${s.n}`, label: 'Session video' }];
+    if (vg >= 0) steps.push({ key: `file-${s.n}-${vg}`, label: 'Discussion questions' });
+    others.forEach(({ x, i }) => steps.push({ key: `${x.kind === 'extra' ? 'extra' : 'file'}-${s.n}-${i}`, label: x.title }));
+    days.forEach((d) => steps.push({ key: `day-${s.n}-${d.d}`, label: d.title }));
+    return { vg, others, author, days, steps };
+  }
+  function v2CountLabel(s) {
+    const p = v2Pieces(s), bits = [];
+    if (p.days.length) bits.push('5 workbook days');
+    const docs = (p.vg >= 0 ? 1 : 0) + p.others.length;
+    if (!p.days.length) bits.push(`${1 + docs} item${docs ? 's' : ''}`);
+    if (p.author && p.author.length) bits.push(`${p.author.length} extra${p.author.length > 1 ? 's' : ''}`);
+    return bits.join(' · ');
+  }
+  // Completion: done sessions are fully complete; the current session is complete up to where the reader is
+  function v2DoneSet() {
+    const it = IT();
+    if (!it.v2Done) {
+      it.v2Done = new Set();
+      it.sessions.forEach((s) => {
+        const p = v2Pieces(s);
+        if (s.done) p.steps.forEach((st) => it.v2Done.add(st.key));
+        else if (s.n === it.current && it.id === 'study') {
+          const cd = continuePage().day;
+          p.days.forEach((d) => { if (d.d < cd) it.v2Done.add(`day-${s.n}-${d.d}`); });
+        }
+      });
+    }
+    return it.v2Done;
+  }
+  const v2IsDone = (key) => v2DoneSet().has(key);
+  function v2ToggleComplete(key) {
+    const set = v2DoneSet(), it = IT();
+    if (set.has(key)) set.delete(key); else set.add(key);
+    // A session is complete when every piece is
+    const n = +key.split('-')[1], s = it.sessions[n - 1];
+    const all = v2Pieces(s).steps.every((st) => set.has(st.key));
+    if (all && !s.done) { s.done = true; toast(`Session ${n} complete`); }
+    renderPaneBody(); v2RenderStepBar(); updateRing();
+  }
+  function v2GoKey(key) {
+    const [kind, n, a] = key.split('-');
+    if (kind === 'video') return v2Open({ kind: 'video', n });
+    if (kind === 'day') return v2Open({ kind: 'day', n, page: dayPage(+n, +a) });
+    return v2Open({ kind, n, i: a });
+  }
+  function v2StepContext() {
+    const key = v2ActiveKey();
+    if (!key || IT().id !== 'study') return null;
+    const n = +key.split('-')[1], it = IT();
+    const steps = v2Pieces(it.sessions[n - 1]).steps;
+    const idx = steps.findIndex((st) => st.key === key);
+    if (idx < 0) return null;
+    let next = steps[idx + 1] || null, prev = steps[idx - 1] || null;
+    if (!next && it.sessions[n]) next = { key: `video-${n + 1}`, label: `Session ${n + 1} video` };
+    return { key, n, step: steps[idx], idx, total: steps.length, next, prev };
+  }
+  function v2RenderStepBar() {
+    const main = $('#main');
+    let bar = $('#v2-stepbar');
+    const ctx = state.view === 'detail' ? null : v2StepContext();
+    main.classList.toggle('has-stepbar', !!ctx);
+    if (!ctx) { if (bar) bar.remove(); return; }
+    const done = v2IsDone(ctx.key);
+    const html = `
+      <div class="v2-stepbar-in">
+        <span class="sb-where"><b>Session ${ctx.n} · ${esc(ctx.step.label)}</b><small>${ctx.idx + 1} of ${ctx.total} in this session</small></span>
+        <button type="button" class="sb-complete ${done ? 'is-done' : ''}" data-action="v2-complete" data-key="${ctx.key}" aria-pressed="${done}">${done ? I.checkSm : '<span class="sb-ring"></span>'}<span>${done ? 'Completed' : 'Mark complete'}</span></button>
+        <span class="spacer"></span>
+        ${ctx.prev ? `<button type="button" class="sb-prev" data-action="v2-step" data-key="${ctx.prev.key}">${I.back}<span>${esc(ctx.prev.label)}</span></button>` : ''}
+        ${ctx.next ? `<button type="button" class="btn-primary sm sb-next" data-action="v2-step" data-key="${ctx.next.key}"><span class="btn-text"><b>Next: ${esc(ctx.next.label)}</b></span>${I.chevRight}</button>` : ''}
+      </div>`;
+    if (!bar) { bar = document.createElement('div'); bar.id = 'v2-stepbar'; bar.className = 'v2-stepbar'; }
+    bar.innerHTML = html;
+    main.appendChild(bar); // last child of the scroll area → sticks to the bottom
+    positionMini();
+  }
+  function renderV2Items(s) {
+    const it = IT(), isCur = s.n === it.current;
+    const p = v2Pieces(s);
+    const inProg = s.watched > 0 && s.watched < s.secs;
+    const doneSt = (key, fallback) => (v2IsDone(key) ? v2St.done() : fallback);
+    let html = '<div class="v2-group">Group session</div>';
+    html += v2Item({ key: `video-${s.n}`, kind: 'video', n: s.n, title: 'Session video', thumb: s.thumb,
+      sub: inProg ? `${fmt(s.watched)} of ${fmt(s.secs)}` : s.done ? `${s.min} min · Watched` : `${s.min} min`,
+      bar: inProg ? s.watched / s.secs : null,
+      st: doneSt(`video-${s.n}`, inProg ? v2St.part(s.watched / s.secs) : v2St.open()) });
+    if (p.vg >= 0) html += v2Item({ key: `file-${s.n}-${p.vg}`, kind: 'file', n: s.n, i: p.vg, title: 'Discussion questions', sub: `For group time · ${s.contents[p.vg].pages || 2} pages`, st: doneSt(`file-${s.n}-${p.vg}`, v2St.open()) });
+    p.others.forEach(({ x, i }) => {
+      const key = `${x.kind === 'extra' ? 'extra' : 'file'}-${s.n}-${i}`;
+      html += v2Item({ key, kind: x.kind, n: s.n, i, title: x.title, sub: `${x.sub} · ${x.meta}`, thumb: x.kind === 'extra' ? s.thumb : null, st: doneSt(key, v2St.open()) });
+    });
+    if (p.days.length) {
+      const curDay = isCur ? continuePage().day : 0;
+      html += '<div class="v2-group">On your own · Workbook</div>';
+      p.days.forEach((d) => {
+        const key = `day-${s.n}-${d.d}`;
+        html += v2Item({ key, kind: 'day', n: s.n, page: d.page, title: d.title, sub: `p. ${d.page}${isCur && d.d === curDay && !v2IsDone(key) ? ' · reading now' : ''}`, st: doneSt(key, v2St.open()) });
+      });
+    }
+    if (p.author && p.author.length) {
+      html += `<button type="button" class="v2-extras-link" data-action="v2-author-extras" data-n="${s.n}">${p.author.length} author extra${p.author.length > 1 ? 's' : ''} for this session <span class="v2-chev">${I.chevRight}</span></button>`;
+    }
+    return html;
+  }
+  // Clicking a piece of a session puts it in the main view
+  function v2Open(d) {
+    const it = IT(), n = +d.n;
+    if (d.kind === 'video') { state.backTo = null; return openSession(n, true); }
+    if (d.kind === 'day') return openWorkbook(+d.page);
+    const x = it.sessions[n - 1].contents[+d.i];
+    if (d.kind === 'extra') return playClip(x, n, +d.i, `Session ${n} extra`);
+    // file → main view (if it's already open beside the video, it moves here rather than showing twice)
+    if (state.view === 'player') leavePlayerForBook();
+    state.docPdf = null; state.docLeftWas = null; renderDocPane();
+    state.mainPdf = { id: null, key: `file-${n}-${d.i}`, title: /^Discussion questions/.test(x.title) ? `Discussion questions · session ${n}` : x.title, sub: `${it.title} · Session ${n}`, pages: x.pages || 1, zoom: 100, page: 1 };
+    return goView('pdf');
+  }
+  // Documents opened while the video is the main item open in the right-hand pane
+  function v2OpenDoc(doc, context) {
+    const it = IT();
+    if (state.view === 'player' && state.openFrom !== 'pane') {
+      if (state.docPdf && state.docPdf.title === doc.title) return; // already open beside the video
+      state.docPdf = { id: doc.id || null, title: doc.title, sub: context, pages: doc.pages || 1, zoom: 100, page: 1 };
+      if (state.docLeftWas == null) state.docLeftWas = state.paneOpen;
+      state.paneOpen = false; // collapse the left pane to give the document room
+      updateChrome();
+      renderDocPane();
+      syncURL();
+      return;
+    }
+    // Opened from the left pane (Sessions / Resources / Notebook) → it's navigation: main view.
+    // A playing video floats as the mini-player; a document already open beside the video moves here instead of showing twice.
+    if (state.docPdf && state.docPdf.title === doc.title) { state.docPdf = null; state.docLeftWas = null; renderDocPane(); }
+    if (state.view === 'player') leavePlayerForBook();
+    // If this document is one of a session's pieces, link it to that item (highlight + completion bar)
+    let key = null;
+    it.sessions.forEach((ss) => ss.contents.forEach((x, i) => { if (!key && x.kind === 'file' && (x.title === doc.title || (/^Discussion questions/.test(x.title) && doc.title === `Discussion questions · session ${ss.n}`))) key = `file-${ss.n}-${i}`; }));
+    state.mainPdf = { id: doc.id || null, key, title: doc.title, sub: context || it.title, pages: doc.pages || 1, zoom: 100, page: 1 };
+    return goView('pdf');
+  }
+  // "Open beside video": the PDF moves to the right pane and the floating video returns to the main view
+  function v2BesideVideo() {
+    const d = state.mainPdf;
+    if (!d || !state.docked) return;
+    state.mainPdf = null;
+    expandDocked();
+    state.docPdf = { ...d };
+    if (state.docLeftWas == null) state.docLeftWas = state.paneOpen;
+    state.paneOpen = false;
+    updateChrome();
+    renderDocPane();
+    syncURL();
+  }
+  function renderDocPane() {
+    const dp = $('#docpane');
+    if (!dp) return;
+    const d = state.docPdf;
+    document.querySelector('.app').classList.toggle('has-docpane', !!d);
+    v2PaneMode();
+    if (!d) { dp.hidden = true; dp.innerHTML = ''; return; }
+    dp.hidden = false;
+    dp.style.width = (state.docW || 440) + 'px';
+    dp.innerHTML = `<div class="doc-divider" data-action="noop" title="Drag to resize. Double-click to reset." role="separator" aria-orientation="vertical" aria-label="Resize document pane"></div>
+      <header class="docpane-head">
+        <h2 class="pdf-title">${esc(d.title)}</h2>
+        <button type="button" class="btn-chip" data-action="v2-doc-main" data-tip="Open in main view" data-tip-pos="bottom">${I.external}<span>Open in main view</span></button>
+        <button type="button" class="icon-btn sm" data-action="v2-doc-close" aria-label="Close document" data-tip="Close" data-tip-pos="bottom-end">${I.close}</button>
+      </header>
+      <div class="pdf-bar"><span class="pdf-bar-left"><span class="pdf-zoom">
+          <button type="button" class="icon-btn xs" data-action="pdf-zoom" data-scope="doc" data-d="-10" aria-label="Zoom out">${I.minus}</button><span data-bind="pdf-zoom">${d.zoom}%</span>
+          <button type="button" class="icon-btn xs" data-action="pdf-zoom" data-scope="doc" data-d="10" aria-label="Zoom in">${I.plus}</button></span></span>
+        <span class="pdf-bar-right"><span class="pdf-page-count">Page <span data-bind="doc-page">${d.page || 1}</span> of ${d.pages}</span>
+          <button type="button" class="icon-btn sm" data-action="print" aria-label="Print" data-tip="Print" data-tip-pos="bottom">${I.print}</button>
+          <button type="button" class="icon-btn sm" data-action="download" aria-label="Save to computer" data-tip="Save to computer" data-tip-pos="bottom-end">${I.save}</button></span></div>
+      ${renderPdf(d, 'doc')}`;
+    bindPdfScroll('doc');
+  }
+  // Drag the left edge of the document pane to resize it (320–720px)
+  document.addEventListener('pointerdown', (e) => {
+    const d = e.target.closest && e.target.closest('.doc-divider');
+    if (!d) return;
+    e.preventDefault();
+    const dp = $('#docpane'), sx = e.clientX, sw = dp.offsetWidth;
+    d.setPointerCapture(e.pointerId);
+    document.body.classList.add('is-resizing');
+    const mv = (ev) => {
+      const max = Math.min(720, window.innerWidth - 480);
+      state.docW = Math.round(Math.max(320, Math.min(max, sw + (sx - ev.clientX))));
+      dp.style.width = state.docW + 'px';
+      fitPdf('doc'); fitPdf('main'); v2PaneMode();
+    };
+    const up = () => { document.body.classList.remove('is-resizing'); d.removeEventListener('pointermove', mv); d.removeEventListener('pointerup', up); };
+    d.addEventListener('pointermove', mv);
+    d.addEventListener('pointerup', up);
+  });
+  document.addEventListener('dblclick', (e) => {
+    if (!(e.target.closest && e.target.closest('.doc-divider'))) return;
+    state.docW = 440; $('#docpane').style.width = '440px'; fitPdf('doc');
+  });
+  function v2CloseDoc() {
+    state.docPdf = null;
+    if (state.docLeftWas) state.paneOpen = true;
+    state.docLeftWas = null;
+    renderDocPane();
+    updateChrome();
+    syncURL();
+  }
+  function v2DocToMain() {
+    const d = state.docPdf;
+    state.docPdf = null;
+    state.docLeftWas = null;
+    // left pane stays closed: the playing video floats as the mini-player over the main view
+    renderDocPane();
+    if (state.view === 'player') leavePlayerForBook();
+    state.mainPdf = { ...d };
+    goView('pdf');
+  }
+  function v2AfterRender() {
+    v2RenderStepBar();
+    // Breadcrumbs across the top
+    const bar = $('#v2-crumbs');
+    if (bar) {
+      const last = state.history[state.history.length - 1];
+      bar.innerHTML = `${last ? `<button type="button" class="back-chip" data-action="nav-back" aria-label="Back to ${esc(locLabel(last))}">${I.back}<span>${esc(locLabel(last))}</span></button><span class="crumb-divider"></span>` : ''}<nav class="crumbs" aria-label="Breadcrumb">
+        <button type="button" class="crumb-link" data-action="library">My Library</button><span class="crumb-sep">/</span>
+        <span class="crumb-muted">${IT().kind === 'ebook' ? 'Books' : IT().id === 'event' ? 'Events' : 'Studies'}</span><span class="crumb-sep">/</span>
+        ${state.view === 'detail' ? `<span class="crumb-current" aria-current="page">${IT().title}</span>` : `<button type="button" class="crumb-link" data-action="back-detail">${IT().title}</button>`}
+      </nav>`;
+    }
+    // Documents beside the video only make sense while the video is the main item
+    if (state.view !== 'player' && state.docPdf) { state.docPdf = null; state.docLeftWas = null; renderDocPane(); }
+  }
 
   /* ---------- Tooltips: one floating layer above everything (never clipped by the pane) ---------- */
   (function tooltips() {
@@ -2104,6 +2665,7 @@
       let pos = el.dataset.tipPos || 'bottom', x, y;
       const calc = () => {
         if (pos === 'left') { x = r.left - w - gap; y = r.top + r.height / 2 - h / 2; }
+        else if (pos === 'right') { x = r.right + gap; y = r.top + r.height / 2 - h / 2; }
         else if (pos === 'top') { x = r.left + r.width / 2 - w / 2; y = r.top - h - gap; }
         else if (pos === 'bottom-end') { x = r.right - w; y = r.bottom + gap; }
         else if (pos === 'bottom-start') { x = r.left; y = r.bottom + gap; }
@@ -2140,12 +2702,15 @@
     window.addEventListener('resize', hide);
   })();
 
+  $('#main').addEventListener('scroll', onWbScroll, { passive: true });
+
   /* ---------- Init ---------- */
   const wantPlaying = params.get('playing') === '1';
   const wantDocked = params.get('docked') === '1';
   if (!isBook() && (wantPlaying || wantDocked)) state.mediaItem = state.item;
   if (wantDocked && !isBook() && (state.view === 'workbook' || state.view === 'detail')) { state.docked = true; }
   ensureTab();
+  if (V2) { Object.values(ITEMS).forEach((it) => { if (it.expanded && it.current) it.expanded.add(it.current); }); params.delete('pdf'); }
   renderNav();
   buildChrome();
   renderMain();
@@ -2165,5 +2730,8 @@
   updateChrome();
   requestAnimationFrame(() => requestAnimationFrame(() => $('#pane').classList.remove('no-anim')));
   if (wantPlaying && !isBook() && (state.view === 'player' || state.docked)) setPlaying(true);
+  // Deep links into the workbook open the week at the requested page
+  if (state.view === 'workbook' && state.wbPage) requestAnimationFrame(() => scrollWbTo(state.wbPage));
+  window.addEventListener('load', positionMini);
   syncURL();
 })();

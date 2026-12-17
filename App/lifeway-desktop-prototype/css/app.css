@@ -1099,3 +1099,53 @@ body.is-media-playing .play-dot, body.is-media-playing .live::before { animation
 /* Paused: hovering the row swaps the faded dot for the play circle */
 .sess-head:hover .play-dot-btn.is-paused { opacity: 0; pointer-events: none; }
 .sess-head .play-dot-btn.is-paused ~ .hover-play { z-index: 2; }
+
+/* Round 14: theater icon in the controls; resizable mini-player */
+.app.is-theater #docpane { display: none !important; }
+.ctrl-btn[aria-pressed="true"] { background: rgba(255,255,255,.18); }
+.mini-resize { position: absolute; top: 0; left: 0; width: 18px; height: 18px; z-index: 3; cursor: nwse-resize; border-top-left-radius: 10px;
+  background: linear-gradient(135deg, rgba(255,255,255,.75) 0 2px, transparent 2px 5px, rgba(255,255,255,.75) 5px 7px, transparent 7px); opacity: 0; transition: opacity 120ms; }
+.mini:hover .mini-resize { opacity: 1; }
+
+/* Round 16: workbook = one chapter per week; floating chevrons + page pill */
+.wb-week .page-title { margin-bottom: 8px; }
+.wb-page { position: relative; padding: 18px 0 10px; border-top: 1px dashed var(--border); }
+.wb-page:first-of-type { border-top: 0; }
+.wb-day { font-family: var(--font-display); font-style: italic; font-weight: 500; font-size: calc(32px * var(--fs, 1)); margin: 6px 0 2px; }
+.wb-page .overline.accent-text { margin-bottom: 12px; }
+.wb-pnum { text-align: center; font-size: 11px; color: var(--text-2); margin-top: 10px; }
+.wb-page .page-ribbon { right: 0; top: -1px; }
+.float-nav { position: sticky; bottom: 16px; z-index: 6; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; margin-top: 8px; pointer-events: none; }
+.float-nav > * { pointer-events: auto; }
+.float-chip { width: 44px; height: 44px; border-radius: 50%; background: #fff; border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(0,0,0,.14); display: grid; place-items: center; color: var(--text); }
+.float-chip svg { width: 20px; height: 20px; }
+.float-chip:hover { background: var(--surface-sunken); }
+.float-chip:disabled { opacity: .35; cursor: default; box-shadow: none; }
+.page-pill { background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 7px 16px; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.1); font-variant-numeric: tabular-nums; }
+.doc-view .reader-wrap { padding-bottom: 8px; }
+
+/* Round 17: Discussion questions document */
+.pdf-page.dq { padding: 30px 36px; font-size: 12px; }
+.dq-band { display: inline-block; background: #3f6fb6; color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .02em; text-transform: uppercase; padding: 6px 14px; margin-bottom: 12px; }
+.dq-title { font-size: 20px !important; margin-bottom: 8px !important; }
+.dq-intro { font-size: 12px; line-height: 1.55; color: var(--text); margin-bottom: 10px; }
+.dq-h { font-size: 12.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #3f6fb6; margin: 14px 0 6px; }
+.dq-h span { text-transform: none; font-weight: 600; letter-spacing: 0; color: var(--text-2); }
+.dq-em { font-style: italic; font-weight: 700; margin: 0 0 4px; }
+.dq-blank, .dq-day, .dq-q { font-size: 12px; line-height: 1.5; margin: 8px 0 6px; }
+.dq-line { display: inline-block; width: 70px; border-bottom: 1.5px solid var(--text); transform: translateY(-3px); }
+.dq-tri { color: #3f6fb6; margin-right: 6px; font-size: 10px; }
+.dq-box { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; text-align: left; padding: 8px 10px; border: 1px solid #cfd3d8; border-radius: 4px; background: #f4f4f4; box-shadow: 0 2px 3px rgba(63,111,182,.18); resize: none; margin-bottom: 6px; }
+.dq-box::placeholder { color: #8a8a8a; text-align: center; }
+.dq-aside { font-style: italic; font-size: 11.5px; background: #e9ebf2; padding: 8px 10px; margin: 10px 0; }
+.dq-verse { color: var(--text-2); font-size: 12.5px; line-height: 1.5; }
+.dq-verse span { font-size: 11px; font-weight: 700; color: #3f6fb6; text-transform: uppercase; letter-spacing: .04em; }
+
+/* ===== Round 18: Discussion questions flow naturally (pages size to their content) ===== */
+.pdf-page.dq { height: auto; min-height: 0; overflow: visible; padding: 28px 36px 36px; }
+.pdf-page.dq .dq-h { margin: 16px 0 6px; }
+.pdf-page.dq .dq-blank, .pdf-page.dq .dq-day, .pdf-page.dq .dq-q { margin: 8px 0 5px; }
+.pdf-page.dq .dq-box { margin-bottom: 4px; }
+.pdf-page.dq > .dq-h:first-of-type:not(.dq-band ~ .dq-h) { margin-top: 0; }
+
+.ring-label:empty { display: none; }
