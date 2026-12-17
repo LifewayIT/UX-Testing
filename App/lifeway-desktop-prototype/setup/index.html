@@ -52,7 +52,7 @@
   <div class="builder">
     <div class="fields">
       <label>item<select id="f-item"><option>study</option><option>event</option><option>ebook</option></select></label>
-      <label>view<select id="f-view"><option>home</option><option>books</option><option>studies</option><option selected>detail</option><option>player</option><option>workbook</option><option>reader</option></select></label>
+      <label>view<select id="f-view"><option>home</option><option>books</option><option>studies</option><option>events</option><option selected>detail</option><option>player</option><option>workbook</option><option>reader</option></select></label>
       <label>pane<select id="f-pane"><option>open</option><option>closed</option></select></label>
       <label>tab<select id="f-tab"><option>sessions</option><option>notebook</option><option>resources</option></select></label>
       <label>width<select id="f-width"><option>compact</option><option selected>medium</option><option>wide</option></select></label>
@@ -75,7 +75,7 @@
   <table>
     <tr><th>Param</th><th>Values</th><th>Notes</th></tr>
     <tr><td>item</td><td>study · event · ebook</td><td>Which library item. Default study (Experiencing God). event = Lifeway Women Live 2026. ebook = Experiencing God Day by Day, always opens in the reader; its first tab is Contents (tab=contents).</td></tr>
-    <tr><td>view</td><td>home · books · studies · detail · player · workbook · reader</td><td>Main view. Default detail. home = All items (Your library), books = Books category page, studies = Bible Studies category page. workbook = the book reader for the study workbook (starts at p. 59). reader is used by the eBook.</td></tr>
+    <tr><td>view</td><td>home · books · studies · events · detail · player · workbook · reader</td><td>Main view. Default detail. home = All items (Your library), books = Books category page, studies = Bible Studies category page, events = Events category page. workbook = the book reader for the study workbook (starts at p. 59). reader is used by the eBook.</td></tr>
     <tr><td>pane</td><td>open · closed</td><td>Right pane. Default open.</td></tr>
     <tr><td>tab</td><td>sessions · notebook · resources</td><td>Default sessions. Used when the pane opens.</td></tr>
     <tr><td>width</td><td>compact · medium · wide · or a number</td><td>Pane content width (not counting the 56px icon strip). Ranges: Compact 280–319 (default 280), Medium 320–480 (default 360), Wide 481–720 (default 640). <b>normal</b> still works as an alias for medium. An exact number such as <b>410</b> opens at that width (clamped to 280–720). In windows under 1250px, Wide is unavailable and the pane is capped at 480.</td></tr>
@@ -97,6 +97,7 @@
     ['All items (Your library)',                   { view: 'home' }],
     ['Books category page',                        { view: 'books' }],
     ['Bible Studies category page',                { view: 'studies' }],
+    ['Events category page',                       { view: 'events' }],
     ['Detail page, pane open',                     { view: 'detail', pane: 'open', tab: 'sessions', width: 'medium', session: 4 }],
     ['Detail page, pane closed',                   { view: 'detail', pane: 'closed', tab: 'sessions', width: 'medium', session: 4 }],
     ['Player, pane open on Sessions',              { view: 'player', pane: 'open', tab: 'sessions', width: 'medium', session: 4 }],
@@ -123,6 +124,7 @@
     ['V2 · All items (Your library)',                { view: 'home' }],
     ['V2 · Books category page',                     { view: 'books' }],
     ['V2 · Bible Studies category page',             { view: 'studies' }],
+    ['V2 · Events category page',                    { view: 'events' }],
     ['V2 · Video in the main view (Session 4)',      { view: 'player', pane: 'open', tab: 'sessions', width: 'medium', session: 4 }],
     ['V2 · Workbook Day 3 in the main view',         { view: 'workbook', pane: 'open', tab: 'sessions', width: 'medium', session: 4, page: 59 }],
     ['V2 · Video playing, workbook open (docked)',   { view: 'workbook', pane: 'open', tab: 'sessions', width: 'medium', session: 4, page: 59, playing: 1, docked: 1 }],

@@ -1375,3 +1375,8 @@ body.is-media-playing .play-dot, body.is-media-playing .live::before { animation
 .sug-grid.wide .sug-cover { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 6px; box-shadow: none; }
 @container (max-width: 820px) { .study-card { flex-direction: column; align-items: stretch; } .study-media { flex-basis: auto; } }
 .book-body .btn-outline .btn-text b { font-size: 13px; }
+
+/* Events category page */
+.study-badge { position: absolute; left: 12px; top: 12px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #fff; background: rgba(0,0,0,.55); border-radius: 999px; padding: 4px 10px; }
+.lib-days-head.ev { border-top: 0; padding-top: 0; margin-top: 24px; }
+.ev-days { grid-template-columns: repeat(3, minmax(0, 1fr)); }
