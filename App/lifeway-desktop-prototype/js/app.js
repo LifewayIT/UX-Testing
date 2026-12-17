@@ -30,11 +30,11 @@
     resources: { label: 'Resources', icon: 'resources' }
   };
   const NAV = [
-    { id: 'all', label: 'All items', icon: 'grid' },
-    { id: 'studies', label: 'Studies', icon: 'studies', item: 'study' },
-    { id: 'books', label: 'Books', icon: 'books' },          // disabled for now (eBook still reachable via /setup)
+    { id: 'all', label: 'All items', icon: 'grid', view: 'home' },
+    { id: 'studies', label: 'Studies', icon: 'studies', view: 'studies' },
+    { id: 'books', label: 'Books', icon: 'books', view: 'books' },
     { id: 'plans', label: 'Plans', icon: 'plans' },
-    { id: 'events', label: 'Events', icon: 'events' },        // disabled for now (event still reachable via /setup)
+    { id: 'events', label: 'Events', icon: 'events', item: 'event' },
     { id: 'downloads', label: 'Downloads', icon: 'downloads' }
   ];
   const TYPE_META = {
@@ -76,7 +76,8 @@
 
   const state = {
     item: pick('item', Object.keys(ITEMS), 'study'),
-    view: pick('view', ['detail', 'player', 'workbook', 'reader'], 'detail'),
+    view: pick('view', ['detail', 'player', 'workbook', 'reader', 'home', 'books', 'studies'], 'detail'),
+    lib: { filter: 'all', sort: 'recent', hide: { books: true, studies: true } }, // store suggestions start hidden // All items / Books pages
     paneOpen: pick('pane', ['open', 'closed'], 'open') === 'open',
     tab: Object.keys(TABS).includes(tabParam) ? tabParam : 'sessions',
     paneW: parseWidth(params.get('width')),
@@ -127,7 +128,8 @@
     if (state.item === 'ebook' && p >= 1 && p <= ITEMS.ebook.pages) state.page = p;
     if (state.item === 'study' && p >= 1 && p <= 160) state.wbPage = p;
   }
-  if (state.item === 'ebook') state.view = 'reader';
+  if (['home', 'books', 'studies'].includes(state.view)) { /* library pages: any item */ }
+  else if (state.item === 'ebook') state.view = 'reader';
   else if (state.view === 'reader') state.view = 'detail';
 
   /* ---------- Helpers ---------- */
@@ -223,8 +225,10 @@
   function renderNav() {
     if (!$('#appnav-list')) return;
     $('#appnav-list').innerHTML = NAV.map((n) => {
-      const active = n.item === state.item;
-      return `<li><button type="button" class="nav-item ${active ? 'is-active' : ''}" ${n.item ? `data-action="nav-item" data-item="${n.item}"` : 'aria-disabled="true"'} ${active ? 'aria-current="page"' : ''}>${I[n.icon]}<span>${n.label}</span></button></li>`;
+      const lib = ['home', 'books', 'studies'].includes(state.view);
+      const active = lib ? n.view === state.view : n.item === state.item || (n.id === 'books' && state.item === 'ebook') || (n.id === 'studies' && state.item === 'study');
+      const act = n.view ? `data-action="lib-go" data-view="${n.view}"` : n.item ? `data-action="lib-open" data-item="${n.item}"` : 'aria-disabled="true"';
+      return `<li><button type="button" class="nav-item ${active ? 'is-active' : ''}" ${act} ${active ? 'aria-current="page"' : ''}>${I[n.icon]}<span>${n.label}</span></button></li>`;
     }).join('');
     $$('[data-icon]').forEach((el) => (el.innerHTML = I[el.dataset.icon]));
   }
@@ -342,6 +346,7 @@
           ${backBtn()}
           <nav class="crumbs" aria-label="Breadcrumb">
             <button type="button" class="crumb-link" data-action="library">My Library</button>
+            ${it.id === 'study' ? '<span class="crumb-sep">/</span><button type="button" class="crumb-link" data-action="lib-go" data-view="studies">Bible Studies</button>' : ''}
             <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${it.title}</span>
           </nav>
         </header>
@@ -620,7 +625,7 @@
     state.wbPage = pg;
     const pill = $('[data-bind="wb-pill"]'); if (pill) pill.textContent = `p. ${pg}`;
     renderToolbar(); renderPaneFoot(); refreshBookmarks();
-    if (V2 && dayChanged) { renderPaneBody(); v2RenderStepBar(); }
+    if (dayChanged) { if (V2) renderPaneBody(); v2RenderStepBar(); }
     if (state.loc) state.loc = locSnapshot();
     syncURL();
   }
@@ -636,6 +641,7 @@
           ${backBtn()}
           <nav class="crumbs" aria-label="Breadcrumb">
             <button type="button" class="crumb-link" data-action="library">My Library</button>
+            <span class="crumb-sep">/</span><button type="button" class="crumb-link" data-action="lib-go" data-view="books">Books</button>
             <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${it.title}</span>
           </nav>
           <span class="spacer"></span>${resumeChip()}
@@ -661,8 +667,11 @@
   }
 
   /* ---------- Main-view history (breadcrumb back arrow) ---------- */
+  const LIB_LABEL = { home: 'My Library', books: 'Books', studies: 'Bible Studies' };
+  const homeOf = () => (state.item === 'ebook' ? 'books' : state.item === 'study' ? 'studies' : 'home'); // category page for the current item
   function locSnapshot() {
     const it = IT(), v = state.view, s = { item: state.item, view: v };
+    if (['home', 'books', 'studies'].includes(v)) { s.label = LIB_LABEL[v]; s.key = `lib|${v}`; return s; }
     if (v === 'player') { s.n = it.current; s.label = state.clip ? state.clip.title : `Session ${it.current} video`; }
     else if (v === 'workbook') { s.wbPage = state.wbPage || continuePage().page; s.label = `Workbook · p. ${s.wbPage}`; }
     else if (v === 'reader') { s.page = state.page; s.label = `${ITEMS.ebook.title} · p. ${state.page}`; }
@@ -680,6 +689,7 @@
     state.loc = now;
   }
   function locLabel(e) {
+    if (LIB_LABEL[e.view]) return LIB_LABEL[e.view];
     if (e.view === 'pdf' && e.pdf) return `${e.pdf.title} · p. ${e.pdf.page || 1}`;
     if (e.view === 'workbook') return `${ITEMS.study.book.title} · p. ${e.wbPage}`;
     if (e.view === 'reader') return `${ITEMS.ebook.title} · p. ${e.page}`;
@@ -692,17 +702,18 @@
   function backLabel() {
     const e = state.history[state.history.length - 1];
     if (e) return `Back to ${locLabel(e)}`;
-    return state.view === 'detail' || isBook() ? 'Back to My Library' : `Back to ${IT().title}`;
+    return state.view === 'detail' || isBook() ? `Back to ${LIB_LABEL[homeOf()]}` : `Back to ${IT().title}`;
   }
   const backBtn = () => `<button type="button" class="icon-btn sm" data-action="nav-back" aria-label="${esc(backLabel())}" data-tip="${esc(backLabel())}" data-tip-pos="bottom-start">${I.back}</button>`;
   function navBack() {
     let e = state.history.pop();
     if (!e) {
-      if (state.view === 'detail' || isBook()) return toast('My Library isn’t part of this prototype');
-      e = { item: state.item, view: 'detail' };
+      if (state.view === 'detail' || isBook()) e = { item: state.item, view: homeOf() };
+      else e = { item: state.item, view: 'detail' };
     }
     state.navBack = true;
     try {
+      if (LIB_LABEL[e.view]) return goLibrary(e.view);
       if (e.item !== state.item) {
         closePdf(true);
         if (ITEMS[e.item].kind !== 'ebook' && !(state.docked && state.mediaItem === e.item)) stopVideo();
@@ -759,13 +770,14 @@
   function renderMain() {
     const main = $('#main');
     const v = state.view;
-    main.innerHTML = v === 'player' ? renderPlayer() : v === 'workbook' ? renderWorkbook() : v === 'reader' ? renderReader() : v === 'pdf' && state.mainPdf ? renderMainPdf() : renderDetail();
+    $('.app').classList.toggle('is-lib', isLib());
+    main.innerHTML = v === 'home' ? renderHome() : v === 'books' ? renderBooks() : v === 'studies' ? renderStudies() : v === 'player' ? renderPlayer() : v === 'workbook' ? renderWorkbook() : v === 'reader' ? renderReader() : v === 'pdf' && state.mainPdf ? renderMainPdf() : renderDetail();
     main.scrollTop = 0;
     if (v === 'player') { bindScrub(); highlightChapter(); }
     syncPulses();
     if (v === 'pdf') bindPdfScroll('main');
     trackLocation();
-    if (V2) v2AfterRender();
+    if (V2) v2AfterRender(); else v2RenderStepBar();
     refreshBackBtn();
     applyTheater();
     const f = $('.is-focus', main);
@@ -1955,7 +1967,8 @@
       scrollWbTo(page, true);
       const pill = $('[data-bind="wb-pill"]'); if (pill) pill.textContent = `p. ${page}`;
       renderToolbar(); renderPaneFoot(); refreshBookmarks();
-      if (V2) { renderPaneBody(); v2RenderStepBar(); }
+      if (V2) renderPaneBody();
+      v2RenderStepBar();
       syncURL();
       return;
     }
@@ -2114,6 +2127,7 @@
     const a = el.dataset.action;
     const n = el.dataset.n ? parseInt(el.dataset.n, 10) : null;
     const it = IT();
+    if (a.startsWith('lib-')) return libAction(a, el);
     switch (a) {
       case 'noop': return;
       case 'nav-item': return switchItem(el.dataset.item);
@@ -2174,7 +2188,7 @@
         return;
       case 'study-panel': return toggleOverlay();
       case 'ov-tab': state.overlay.tab = el.dataset.tab; return toggleOverlay(true);
-      case 'library': return toast('My Library isn’t part of this prototype');
+      case 'library': return goLibrary('home');
       case 'redeem': return toast('Redeem code isn’t part of this prototype');
       case 'resume': state.backTo = null; return openSession(doneCount() === TOTAL() ? 1 : it.current, true);
       case 'share': return toast('Link copied');
@@ -2480,6 +2494,7 @@
     const n = +key.split('-')[1], s = it.sessions[n - 1];
     const all = v2Pieces(s).steps.every((st) => set.has(st.key));
     if (all && !s.done) { s.done = true; toast(`Session ${n} complete`); }
+    if (!V2 && set.has(key) && v2Pieces(s).days.every((d) => set.has(`day-${n}-${d.d}`))) toast(`All 5 workbook days complete for Session ${n}`);
     renderPaneBody(); v2RenderStepBar(); updateRing();
   }
   function v2GoKey(key) {
@@ -2492,6 +2507,17 @@
     const key = v2ActiveKey();
     if (!key || IT().id !== 'study') return null;
     const n = +key.split('-')[1], it = IT();
+    if (!V2) { // Version 1: workbook days only (video + discussion questions not tracked yet)
+      if (state.view !== 'workbook') return null;
+      const days = v2Pieces(it.sessions[n - 1]).days.map((d) => ({ key: `day-${n}-${d.d}`, label: d.title }));
+      const idx = days.findIndex((st) => st.key === key);
+      if (idx < 0) return null;
+      let next = days[idx + 1] || null;
+      const ns = it.sessions[n];
+      if (!next && ns && v2Pieces(ns).days.length) next = { key: `day-${n + 1}-1`, label: `Session ${n + 1} · Day 1` };
+      const doneN = days.filter((d) => v2IsDone(d.key)).length;
+      return { key, n, step: days[idx], idx, total: days.length, next, prev: days[idx - 1] || null, sub: `${doneN} of ${days.length} days complete` };
+    }
     const steps = v2Pieces(it.sessions[n - 1]).steps;
     const idx = steps.findIndex((st) => st.key === key);
     if (idx < 0) return null;
@@ -2508,7 +2534,7 @@
     const done = v2IsDone(ctx.key);
     const html = `
       <div class="v2-stepbar-in">
-        <span class="sb-where"><b>Session ${ctx.n} · ${esc(ctx.step.label)}</b><small>${ctx.idx + 1} of ${ctx.total} in this session</small></span>
+        <span class="sb-where"><b>Session ${ctx.n} · ${esc(ctx.step.label)}</b><small>${ctx.sub || `${ctx.idx + 1} of ${ctx.total} in this session`}</small></span>
         <button type="button" class="sb-complete ${done ? 'is-done' : ''}" data-action="v2-complete" data-key="${ctx.key}" aria-pressed="${done}">${done ? I.checkSm : '<span class="sb-ring"></span>'}<span>${done ? 'Completed' : 'Mark complete'}</span></button>
         <span class="spacer"></span>
         ${ctx.prev ? `<button type="button" class="sb-prev" data-action="v2-step" data-key="${ctx.prev.key}">${I.back}<span>${esc(ctx.prev.label)}</span></button>` : ''}
@@ -2671,10 +2697,12 @@
     const bar = $('#v2-crumbs');
     if (bar) {
       const last = state.history[state.history.length - 1];
-      bar.innerHTML = `${last ? `<button type="button" class="back-chip" data-action="nav-back" aria-label="Back to ${esc(locLabel(last))}">${I.back}<span>${esc(locLabel(last))}</span></button><span class="crumb-divider"></span>` : ''}<nav class="crumbs" aria-label="Breadcrumb">
-        <button type="button" class="crumb-link" data-action="library">My Library</button><span class="crumb-sep">/</span>
-        <span class="crumb-muted">${IT().kind === 'ebook' ? 'Books' : IT().id === 'event' ? 'Events' : 'Studies'}</span><span class="crumb-sep">/</span>
-        ${state.view === 'detail' ? `<span class="crumb-current" aria-current="page">${IT().title}</span>` : `<button type="button" class="crumb-link" data-action="back-detail">${IT().title}</button>`}
+      const lib = isLib();
+      bar.innerHTML = `${last && !lib ? `<button type="button" class="back-chip" data-action="nav-back" aria-label="Back to ${esc(locLabel(last))}">${I.back}<span>${esc(locLabel(last))}</span></button><span class="crumb-divider"></span>` : ''}<nav class="crumbs" aria-label="Breadcrumb">
+        ${state.view === 'home' ? '<span class="crumb-current" aria-current="page">My Library</span>' : '<button type="button" class="crumb-link" data-action="library">My Library</button>'}
+        ${state.view === 'home' ? '' : '<span class="crumb-sep">/</span>'}
+        ${state.view === 'books' ? '<span class="crumb-current" aria-current="page">Books</span>' : lib ? '' : `${IT().kind === 'ebook' ? '<button type="button" class="crumb-link" data-action="lib-go" data-view="books">Books</button>' : (IT().id === 'event' ? '<span class="crumb-muted">Events</span>' : '<button type="button" class="crumb-link" data-action="lib-go" data-view="studies">Bible Studies</button>')}<span class="crumb-sep">/</span>`}
+        ${lib ? '' : state.view === 'detail' || isBook() ? `<span class="crumb-current" aria-current="page">${IT().title}</span>` : `<button type="button" class="crumb-link" data-action="back-detail">${IT().title}</button>`}
       </nav>`;
     }
     // Documents beside the video only make sense while the video is the main item
@@ -2735,6 +2763,272 @@
   })();
 
   $('#main').addEventListener('scroll', onWbScroll, { passive: true });
+
+  /* =====================================================================
+     LIBRARY — All items (home) + Books category. Not tied to one item, so the
+     item pane + icon strip step aside while these are showing.
+     ===================================================================== */
+  const LIB = window.DATA.library;
+  const LIB_VIEWS = ['home', 'books', 'studies'];
+  const isLib = () => LIB_VIEWS.includes(state.view);
+  function itemStatus(id) {
+    if (id === 'ebook') return state.page > 1 ? 'prog' : 'new';
+    const it = ITEMS[id];
+    if (!it || !it.sessions.length) return 'new';
+    if (it.sessions.every((s) => s.done)) return 'done';
+    return it.sessions.some((s) => s.done || s.watched > 0) ? 'prog' : 'new';
+  }
+  function libEntries() {
+    return [
+      { id: 'study', type: 'studies', recent: 1, title: ITEMS.study.title, status: itemStatus('study') },
+      { id: 'ebook', type: 'books', recent: 2, title: ITEMS.ebook.title, status: itemStatus('ebook') },
+      { id: 'event', type: 'events', recent: 3, title: ITEMS.event.title, status: itemStatus('event') },
+      ...LIB.otherBooks.map((b, i) => ({ id: b.id, type: 'books', recent: 4 + i, title: b.title, status: b.status }))
+    ];
+  }
+  const LIB_CATS = [
+    { id: 'all', view: 'home', label: 'All items', icon: 'grid' },
+    { id: 'studies', view: 'studies', label: 'Bible Studies', icon: 'studies' },
+    { id: 'books', view: 'books', label: 'Books', icon: 'books' },
+    { id: 'events', item: 'event', label: 'Events', icon: 'events' },
+    { id: 'downloads', label: 'Downloads', icon: 'downloads' }
+  ];
+  // Library + category pages: full navigation sidebar and top bar (same in both versions).
+  // In V1 this is the expanded form of the icon nav, which collapses to icons inside a product.
+  function libSidebar() {
+    const E = libEntries(), count = (t) => (t === 'all' ? E.length : E.filter((e) => e.type === t).length);
+    const on = state.view === 'home' ? 'all' : state.view;
+    const s = ITEMS.study, c = s.sessions[s.current - 1];
+    return `<aside class="lib-side" aria-label="Library">
+      <div class="lib-brand"><span class="logo" aria-hidden="true">L</span><b>Lifeway</b></div>
+      <div class="lib-side-h">Library</div>
+      <ul>${LIB_CATS.map((k) => {
+        const act = k.view ? `data-action="lib-go" data-view="${k.view}"` : k.item ? `data-action="lib-open" data-item="${k.item}"` : 'aria-disabled="true"';
+        return `<li><button type="button" class="lib-cat ${k.id === on ? 'is-on' : ''}" ${act} ${k.id === on ? 'aria-current="page"' : ''}>${I[k.icon]}<span>${k.label}</span><small>${count(k.id)}</small></button></li>`;
+      }).join('')}</ul>
+      <div class="lib-side-h">Recently viewed</div>
+      <button type="button" class="lib-recent" data-action="lib-play" data-item="study"><span class="lib-recent-th" style="background:${c.thumb}"></span><span><b>Session ${c.n} · ${esc(c.title)}</b><small>${esc(s.title)} · ${minsLeft(c)} min left</small></span></button>
+      <button type="button" class="lib-recent" data-action="lib-open" data-item="ebook"><span class="lib-recent-th book" style="background:${ITEMS.ebook.cover}"></span><span><b>${esc(ITEMS.ebook.title)}</b><small>p. ${state.page} of ${ITEMS.ebook.pages}</small></span></button>
+      <div class="lib-side-h">Tools</div>
+      <button type="button" class="lib-cat" data-action="lib-bible">${I.bible}<span>CSB Bible</span></button>
+      <button type="button" class="lib-store-link" data-action="lib-store">Browse the Lifeway store ${I.arrowUR}</button>
+    </aside>`;
+  }
+  const libTopbar = () => `<header class="topbar lib-top">
+      <label class="search"><span class="search-ico">${I.search}</span><span class="search-chip">My Library</span>
+        <input type="search" placeholder="Search your library" aria-label="Search your library"></label>
+      <div class="topbar-right">
+        <button class="link-btn" type="button" data-action="redeem">Redeem code</button>
+        <button class="user" type="button" aria-label="Account: John"><span class="avatar">J</span><span>John</span></button>
+      </div>
+    </header>`;
+  const libWrap = (inner) => `<div class="lib-shell">${libSidebar()}<div class="lib-col">${libTopbar()}<div class="lib-page">${inner}</div></div></div>`;
+  const statusLabel = { prog: 'In progress', new: 'Not started', done: 'Finished' };
+
+  // Featured card: the study, with this week's workbook days
+  function libFeature() {
+    const it = ITEMS.study, c = it.sessions[it.current - 1], done = v2DoneSet();
+    const p = v2Pieces(c), days = p.days;
+    const dd = days.filter((d) => done.has(`day-${c.n}-${d.d}`)).length;
+    const curDay = (days.find((d) => !done.has(`day-${c.n}-${d.d}`)) || days[days.length - 1] || { d: 1 }).d;
+    const page = days.length ? dayPage(c.n, curDay) : null;
+    return `<section class="lib-feature" aria-labelledby="lib-f-title">
+      <div class="lib-feature-top">
+        <button type="button" class="lib-thumb is-video lg" style="background:${c.thumb}" data-action="lib-play" data-item="study" aria-label="Play Session ${c.n} video"><span class="lib-play">${I.play}</span><span class="lib-thumb-bar"><i style="width:${(c.watched / c.secs) * 100}%"></i></span></button>
+        <div class="lib-feature-body">
+          <div class="lib-eyebrow">Bible study · ${statusLabel[itemStatus('study')]}</div>
+          <h2 id="lib-f-title"><button type="button" class="lib-title-link" data-action="lib-open" data-item="study">${esc(it.title)}</button></h2>
+          <p class="lib-by">${esc(it.byline)} · ${it.sessions.length} sessions · 5h 38m</p>
+          <p class="lib-desc">${esc(it.description)}</p>
+          <div class="lib-prog-row"><span>Session ${c.n} of ${it.sessions.length}${days.length ? ` · Day ${curDay} of 5` : ''}</span>
+            <span class="lib-segs" aria-hidden="true">${it.sessions.map((s) => `<i class="${s.done ? 'is-done' : s.n === c.n ? 'is-cur' : ''}"></i>`).join('')}</span></div>
+          ${days.length ? `<p class="lib-note"><span class="lib-dot"></span>You left off in the workbook · Day ${curDay}</p>` : ''}
+          <div class="lib-actions">
+            ${page ? `<button type="button" class="btn-primary sm" data-action="lib-wb" data-page="${page}"><span class="btn-text"><b>Continue Day ${curDay}</b></span></button>` : ''}
+            <button type="button" class="btn-outline sm lib-ico-btn" data-action="lib-play" data-item="study">${I.playSm}<span>Session ${c.n} video</span></button>
+            <button type="button" class="btn-outline sm" data-action="lib-leader">Leader guide</button>
+          </div>
+        </div>
+      </div>
+      ${days.length ? `<div class="lib-days-head"><span><b>Session ${c.n} workbook</b> · ${esc(c.title)}</span><small>5 days · ${dd} done</small><span class="spacer"></span><button type="button" class="lib-link" data-action="lib-open" data-item="study">All ${it.sessions.length} sessions</button></div>
+      <div class="lib-days">${days.map((d) => {
+        const ok = done.has(`day-${c.n}-${d.d}`), now = d.d === curDay && !ok;
+        return `<button type="button" class="lib-day ${ok ? 'is-done' : ''} ${now ? 'is-now' : ''}" data-action="lib-wb" data-page="${d.page}">
+          <span class="lib-day-top"><small>Day ${d.d}</small>${ok ? `<span class="lib-day-ok">${I.checkSm}</span>` : now ? '<small class="lib-here">You are here</small>' : ''}</span>
+          <b>${esc((DAY_TITLES[c.n] || DAY_GENERIC)[d.d - 1])}</b><small>p. ${d.page} · about 15 min</small>
+          <span class="lib-day-bar"><i style="width:${ok ? 100 : now ? 40 : 0}%"></i></span></button>`;
+      }).join('')}</div>` : ''}
+    </section>`;
+  }
+  // One row per library item
+  function libRow(e) {
+    if (e.id === 'event') {
+      const it = ITEMS.event, c = it.sessions[it.current - 1];
+      return `<article class="lib-row">
+        <button type="button" class="lib-thumb is-video" style="background:${c.thumb}" data-action="lib-play" data-item="event" aria-label="Play ${esc(c.title)}"><span class="lib-play sm">${I.playSm}</span><span class="lib-thumb-bar"><i style="width:${(c.watched / c.secs) * 100}%"></i></span></button>
+        <div class="lib-row-body"><div class="lib-eyebrow">Event · ${statusLabel[e.status]}</div>
+          <h3><button type="button" class="lib-title-link" data-action="lib-open" data-item="event">${esc(it.title)}</button></h3>
+          <p class="lib-by">${esc(it.byline)}</p><p class="lib-meta">${it.metaLine}</p>
+          <p class="lib-meta strong">Session ${c.n} of ${it.sessions.length} · ${esc(c.title)} · ${minsLeft(c)} min left</p>
+          <div class="lib-chips"><button type="button" class="lib-chip" data-action="lib-pdf" data-item="event">Program book · PDF</button></div></div>
+        <div class="lib-access"><small>Access</small><b>On demand</b><small>Recorded live · watch any time</small></div>
+        <button type="button" class="btn-primary sm lib-cta" data-action="lib-play" data-item="event"><span class="btn-ico">${I.playSm}</span><span class="btn-text"><b>Resume</b></span></button>
+      </article>`;
+    }
+    const b = e.id === 'ebook' ? { ...ITEMS.ebook, meta: `p. ${state.page} of ${ITEMS.ebook.pages} · ${ITEMS.ebook.lastRead}` } : LIB.otherBooks.find((x) => x.id === e.id);
+    const pct = e.id === 'ebook' ? state.page / ITEMS.ebook.pages : 0;
+    return `<article class="lib-row">
+      <button type="button" class="lib-thumb book" style="background:${b.cover}" data-action="lib-open" data-item="${e.id}" aria-label="Open ${esc(b.title)}"></button>
+      <div class="lib-row-body"><div class="lib-eyebrow">Book · ${esc(b.eyebrow)} · ${statusLabel[e.status]}</div>
+        <h3><button type="button" class="lib-title-link" data-action="lib-open" data-item="${e.id}">${esc(b.title)}</button></h3>
+        <p class="lib-by">${esc(b.byline)}</p><p class="lib-meta">${esc(b.meta)}</p>
+        ${pct ? `<span class="mini-bar lib-bar"><i style="width:${pct * 100}%"></i></span>` : ''}</div>
+      <div class="lib-access"><small>Access</small><b>Yours to keep</b><small>Also on mobile</small></div>
+      <button type="button" class="${e.status === 'new' ? 'btn-outline' : 'btn-primary'} sm lib-cta" data-action="lib-open" data-item="${e.id}"><span class="btn-text"><b>${e.status === 'new' ? 'Start reading' : 'Continue reading'}</b></span></button>
+    </article>`;
+  }
+  function renderHome() {
+    const E = libEntries(), f = state.lib.filter;
+    const n = (st) => E.filter((e) => e.status === st).length;
+    let list = E.filter((e) => f === 'all' || e.status === f);
+    list = list.slice().sort(state.lib.sort === 'title' ? (a, b) => a.title.localeCompare(b.title) : (a, b) => a.recent - b.recent);
+    const feature = list.find((e) => e.id === 'study');
+    const rows = list.filter((e) => e.id !== 'study');
+    const chip = (id, label, c) => `<button type="button" class="lib-filter ${f === id ? 'is-on' : ''}" data-action="lib-filter" data-f="${id}" aria-pressed="${f === id}">${label} · ${c}</button>`;
+    return libWrap(`
+      <header class="lib-head">
+        <div><h1>Your library</h1><p class="lib-sub">${E.length} items · ${n('prog')} in progress</p></div>
+      </header>
+      <div class="lib-toolbar">
+        <div class="lib-filters" role="group" aria-label="Filter">${chip('all', 'All', E.length)}${chip('prog', 'In progress', n('prog'))}${chip('new', 'Not started', n('new'))}${chip('done', 'Finished', n('done'))}</div>
+        <label class="lib-sort">Sort: <select data-action="noop" id="lib-sort" aria-label="Sort"><option value="recent" ${state.lib.sort === 'recent' ? 'selected' : ''}>Recent activity</option><option value="title" ${state.lib.sort === 'title' ? 'selected' : ''}>Title A–Z</option></select></label>
+      </div>
+      ${feature && state.lib.sort === 'recent' ? libFeature() : ''}
+      ${(feature && state.lib.sort !== 'recent' ? [feature, ...rows].sort((a, b) => a.title.localeCompare(b.title)) : rows).map((e) => (e.id === 'study' ? libFeature() : libRow(e))).join('')}
+      ${list.length ? '' : '<p class="lib-empty">Nothing here yet.</p>'}
+      <section class="lib-next"><div><b>Looking for your next study?</b><small>Studies, books and events you buy on lifeway.com show up here automatically.</small></div><button type="button" class="lib-link" data-action="lib-store">Browse the store ${I.arrowUR}</button></section>`);
+  }
+  function bookCard(id) {
+    const own = id === 'ebook';
+    const b = own ? ITEMS.ebook : LIB.otherBooks.find((x) => x.id === id), st = own ? itemStatus('ebook') : b.status;
+    const pct = own ? state.page / ITEMS.ebook.pages : 0;
+    return `<article class="book-card">
+      <button type="button" class="book-cover" style="background:${b.cover}" data-action="lib-open" data-item="${id}" aria-label="Open ${esc(b.title)}">${pct ? `<span class="book-cover-bar"><i style="width:${pct * 100}%"></i></span>` : ''}</button>
+      <div class="book-body">
+        <span class="book-tag">${esc(b.eyebrow)}</span>
+        <h3><button type="button" class="lib-title-link" data-action="lib-open" data-item="${id}">${esc(b.title)}</button></h3>
+        <p class="lib-by">by ${esc(b.byline)}</p>
+        <p class="lib-desc clamp">${esc(b.description)}</p>
+        <p class="book-status">${st === 'new' ? '<span class="book-ring"></span><b>Not started</b><span class="sep">·</span><span>Day 1 ready</span>'
+          : `<span class="book-ring part" style="--p:${pct * 100}"></span><b>p. ${state.page} of ${ITEMS.ebook.pages}</b><span class="sep">·</span><span>${esc(ITEMS.ebook.lastRead)}</span>`}</p>
+        <button type="button" class="${st === 'new' ? 'btn-outline' : 'btn-primary'} sm" data-action="lib-open" data-item="${id}"><span class="btn-text"><b>${st === 'new' ? 'Start reading' : 'Continue reading'}</b></span>${I.chevRight}</button>
+      </div>
+    </article>`;
+  }
+  function renderBooks() {
+    const ids = ['ebook', ...LIB.otherBooks.map((b) => b.id)];
+    const reading = ids.filter((id) => (id === 'ebook' ? itemStatus('ebook') : 'new') === 'prog').length;
+    return libWrap(`
+      <header class="lib-head"><div><h1>Books</h1><p class="lib-sub">${ids.length} items · ${reading} reading</p></div></header>
+      <div class="book-grid">${ids.map(bookCard).join('')}</div>
+      <div class="lib-end"><span>That’s everything in your library · ${ids.length} of ${ids.length}</span></div>
+      ${sugBox('More that fits what you’re reading', `Because you’re reading ${esc(ITEMS.ebook.title)}. These aren’t in your library yet; buy them on lifeway.com and they appear here automatically.`, 'Browse all eBooks', LIB.suggestions)}`);
+  }
+  // Lifeway store suggestions (Books + Bible Studies pages); hideable per page
+  function sugBox(title, desc, browse, items, wide) {
+    if (state.lib.hide[state.view]) return `<button type="button" class="lib-link" data-action="lib-sug" data-on="1">Show suggestions from the Lifeway store</button>`;
+    return `<section class="lib-sug" aria-labelledby="sug-h">
+        <div class="lib-sug-head">
+          <span class="book-tag">Lifeway store</span><small>Not in your library</small><span class="spacer"></span>
+          <button type="button" class="lib-link muted" data-action="lib-why">Why these?</button>
+          <button type="button" class="lib-link muted" data-action="lib-sug" data-on="0">Hide suggestions ${I.close}</button>
+          <button type="button" class="lib-link" data-action="lib-store">${browse} ${I.arrowUR}</button>
+        </div>
+        <h2 id="sug-h">${title}</h2>
+        <p class="lib-desc">${desc}</p>
+        <div class="sug-grid ${wide ? 'wide' : ''}">${items.map((g) => `<button type="button" class="sug-card" data-action="lib-store">
+          <span class="sug-cover" style="background:${g.cover}"></span><small class="sug-kick">${esc(g.kicker)}</small><b>${esc(g.title)}</b><small>${esc(g.author)}</small>
+          <small>${esc(g.price)}${g.format ? ` · ${esc(g.format)}` : g.preview ? '' : ' · eBook'}</small><span class="sug-go">${g.preview ? 'Preview' : 'View in store'} ${I.arrowUR}</span></button>`).join('')}</div>
+      </section>`;
+  }
+  // Bible Studies category page
+  function renderStudies() {
+    const it = ITEMS.study, c = it.sessions[it.current - 1], done = v2DoneSet();
+    const days = v2Pieces(c).days;
+    const curDay = (days.find((d) => !done.has(`day-${c.n}-${d.d}`)) || days[days.length - 1] || { d: 1 }).d;
+    const st = itemStatus('study');
+    return libWrap(`
+      <header class="lib-head"><div><h1>Bible Studies</h1><p class="lib-sub">1 study · ${st === 'prog' ? 1 : 0} in progress</p></div></header>
+      <h2 class="lib-h2">Continue where you left off <small>${st === 'prog' ? '1 in progress' : ''}</small></h2>
+      <article class="study-card">
+        <button type="button" class="study-media" style="background:${c.thumb}" data-action="lib-play" data-item="study" aria-label="Play Session ${c.n} video">
+          <span class="study-cover" style="background:${it.cover}"></span>
+          <span class="lib-play">${I.play}</span>
+          <span class="study-segs">${it.sessions.map((s) => `<i style="--w:${s.done ? 100 : (s.watched / s.secs) * 100}%"></i>`).join('')}</span>
+        </button>
+        <div class="study-body">
+          <span class="book-tag">Video + workbook</span>
+          <h2><button type="button" class="lib-title-link" data-action="lib-open" data-item="study">${esc(it.title)}</button></h2>
+          <p class="lib-by">by ${esc(it.byline)}</p>
+          <p class="study-where">Session ${c.n} of ${it.sessions.length}${days.length ? ` · Day ${curDay} of 5` : ''}</p>
+          <p class="lib-meta">Last opened 2 days ago</p>
+          <div class="lib-actions">
+            ${days.length ? `<button type="button" class="btn-primary sm" data-action="lib-wb" data-page="${dayPage(c.n, curDay)}"><span class="btn-text"><b>Continue Day ${curDay}</b></span></button>` : ''}
+            <button type="button" class="btn-outline sm lib-ico-btn" data-action="lib-play" data-item="study">${I.playSm}<span>Session ${c.n} video</span></button>
+          </div>
+        </div>
+      </article>
+      <div class="lib-end"><span>That’s everything in your library · 1 of 1</span></div>
+      ${sugBox('Studies that pair with what you’re in', 'Because you’re in Experiencing God. We never suggest something you already own; these appear in your library once you buy or redeem them on lifeway.com.', 'Browse all Bible studies', LIB.studySuggestions, true)}`);
+  }
+  // Go to a library page (leaves any item view; video stops)
+  function goLibrary(view) {
+    stopVideo(); closePdf(true);
+    if (V2) { state.docPdf = null; state.docLeftWas = null; renderDocPane(); }
+    $('#mini').hidden = true;
+    state.mainPdf = null; state.focus = null;
+    goView(view);
+    renderNav();
+  }
+  // Enter an item from the library, then run `then` (which renders) or show its main page
+  function enterItem(id, then) {
+    if (!ITEMS[id]) return toast('This book isn’t part of the prototype yet');
+    const toBook = ITEMS[id].kind === 'ebook';
+    stopVideo(); closePdf(true);
+    state.focus = null; state.resView = null; state.backTo = null; state.mainPdf = null;
+    state.item = id;
+    ensureTab(); renderNav(); buildChrome();
+    if (then) then();
+    else goView(toBook ? 'reader' : 'detail');
+    $('#pane-body').scrollTop = 0;
+    renderPaneBody(); updateChrome(); syncURL();
+  }
+  function libAction(a, el) {
+    switch (a) {
+      case 'lib-go': return goLibrary(el.dataset.view);
+      case 'lib-open': return enterItem(el.dataset.item);
+      case 'lib-wb': return enterItem('study', () => openWorkbook(parseInt(el.dataset.page, 10)));
+      case 'lib-play': { const id = el.dataset.item; return enterItem(id, () => openSession(ITEMS[id].current, true)); }
+      case 'lib-leader': case 'lib-pdf': {
+        const id = el.dataset.item || 'study';
+        return enterItem(id, () => {
+          const it = ITEMS[id], d = id === 'study' ? { ...it.pdf, id: 'leader-guide', pages: 64 } : it.pdf;
+          state.mainPdf = { id: d.id || null, title: d.title, sub: `${it.title} · Whole ${id === 'event' ? 'event' : 'study'}`, pages: d.pages || 1, zoom: 100, page: 1 };
+          state.mainPdfBack = { view: 'detail' };
+          goView('pdf');
+        });
+      }
+      case 'lib-filter': state.lib.filter = el.dataset.f; renderMain(); return;
+      case 'lib-sug': state.lib.hide[state.view] = el.dataset.on === '0'; renderMain(); return;
+      case 'lib-bible': return toast('The CSB Bible reader isn’t part of this prototype');
+      case 'lib-why': return toast('Picked from what you’re reading now');
+      case 'lib-store': return toast(STORE_TOAST);
+    }
+    return null;
+  }
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'lib-sort') { state.lib.sort = e.target.value; renderMain(); }
+  });
 
   /* ---------- Init ---------- */
   const wantPlaying = params.get('playing') === '1';

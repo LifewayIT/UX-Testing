@@ -108,7 +108,11 @@ window.DATA.items.ebook = {
   id: 'ebook',
   kind: 'ebook',
   nav: 'books',
-  title: 'Experiencing God (eBook)',
+  title: 'Experiencing God Day by Day',
+  eyebrow: 'Devotional',
+  byline: 'Henry & Richard Blackaby',
+  description: 'A year of daily readings drawn from Experiencing God. Placeholder description written for usability testing.',
+  lastRead: 'Last read yesterday',
   pages: 160,
   defaultPage: 44,
   cover: 'linear-gradient(160deg,#334036 0%,#6f6a45 45%,#c9a35b 100%)',
@@ -195,7 +199,7 @@ window.DATA.items.study.resources = {
     { title: 'Experiencing God Workbook', price: '$17.99', cover: 'linear-gradient(160deg,#334036,#c9a35b)' },
     { title: 'Experiencing God Leader Guide', price: '$24.99', cover: 'linear-gradient(160deg,#4a3424,#e0b46a)' },
     { title: 'CSB Study Bible', price: '$39.99', cover: 'linear-gradient(160deg,#22323a,#a9c2b6)' },
-    { title: 'Experiencing God Day by Day', price: '$16.99', cover: 'linear-gradient(160deg,#2e3b52,#d6ad66)' }
+    { title: 'Experiencing God Devotional Journal', price: '$16.99', cover: 'linear-gradient(160deg,#2e3b52,#d6ad66)' }
   ]
 };
 window.DATA.items.event.resources = {
@@ -278,3 +282,26 @@ window.ICONS = (function () {
     sizeWide: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="9" y="7.5" width="9.5" height="9" rx="1" fill="currentColor" stroke="none"/></svg>'
   };
 })();
+
+/* ---------- Library (All items + Books) ----------
+   Library-only entries that aren't wired into the prototype yet (open = a toast) */
+window.DATA.library = {
+  otherBooks: [
+    { id: 'rr', title: 'Remember and Rehearse', eyebrow: 'Devotional', byline: 'J.T. English', description: 'A 40-day devotional on remembering what God has done. Placeholder description.', cover: 'linear-gradient(160deg,#3b3a52 0%,#8a7aa6 55%,#d9c9a3 100%)', status: 'new', meta: '40 days · Not started' }
+  ],
+  // Study suggestions on the Bible Studies page (not in the library; open = store)
+  studySuggestions: [
+    { kicker: 'Next step after Experiencing God', title: 'The Mind of Christ', author: 'T.W. Hunt', price: '$59.99', format: 'Video + workbook', cover: 'linear-gradient(148deg,#2b3a4a 14%,#c6a66e 86%)' },
+    { kicker: 'Popular with men’s groups', title: 'Gospel Above All', author: 'J.D. Greear', price: '$49.99', format: 'Video', cover: 'linear-gradient(148deg,#3a2c24 14%,#d39b62 86%)' },
+    { kicker: 'Same authors', title: 'Hearing God’s Voice', author: 'Henry & Richard Blackaby', price: '$14.99', format: 'Book only', cover: 'linear-gradient(148deg,#283a33 14%,#a8c4a4 86%)' },
+    { kicker: 'Shorter study', title: 'Seeking Him', author: 'Nancy DeMoss Wolgemuth', price: '$39.99', format: 'Video + workbook', cover: 'linear-gradient(148deg,#3d3350 14%,#c3b0d6 86%)' }
+  ],
+  // eBook suggestions on the Books page (not in the library; open = store)
+  suggestions: [
+    { kicker: 'Short daily read', title: '100 Days in the Psalms', author: 'Lifeway', price: '$9.99', cover: 'linear-gradient(160deg,#28424a,#9cc3b8)' },
+    { kicker: 'For the season', title: 'Christmas Devotions', author: 'Lifeway', price: '$9.99', cover: 'linear-gradient(160deg,#4a2a2a,#d79c7a)' },
+    { kicker: 'Study Bible', title: 'CSB Study Bible', author: 'Holman Bibles', price: '$24.99', cover: 'linear-gradient(160deg,#22323a,#a9c2b6)' },
+    { kicker: 'Next after Experiencing God', title: 'Seeing Jesus', author: 'Lifeway', price: '$12.99', cover: 'linear-gradient(160deg,#3a3326,#d6b778)' },
+    { kicker: 'Free sample', title: 'Read the first chapter', author: 'Seeking Him', price: 'Free preview', cover: 'linear-gradient(160deg,#2d3a4f,#b7c4d9)', preview: true }
+  ]
+};

@@ -71,21 +71,6 @@
 
 /* Round 15 ---------------------------------------------------------- */
 /* Completion + continue bar, sticky at the bottom of the main view */
-.v2-stepbar { position: sticky; bottom: 0; z-index: 7; background: rgba(255,255,255,.97); border-top: 1px solid var(--border); box-shadow: 0 -6px 16px rgba(0,0,0,.05); backdrop-filter: blur(6px); }
-.v2-stepbar-in { display: flex; align-items: center; gap: 12px; padding: 10px 20px; min-height: 60px; }
-.sb-where { display: flex; flex-direction: column; min-width: 0; }
-.sb-where b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sb-where small { font-size: 11.5px; color: var(--text-2); }
-.sb-complete { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--border); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
-.sb-complete:hover { border-color: var(--text-2); }
-.sb-ring { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--text-2); }
-.sb-complete.is-done { background: #e6f4ea; border-color: #9ccfaa; color: #22663a; }
-.sb-prev { display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-2); max-width: 220px; }
-.sb-prev span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sb-prev:hover { background: var(--surface-section); color: var(--text); }
-.sb-prev svg { width: 15px; height: 15px; flex: 0 0 auto; }
-.sb-next { gap: 6px; padding: 8px 14px 8px 18px; max-width: 320px; }
-.sb-next svg { width: 15px; height: 15px; flex: 0 0 auto; }
 .app.v2 .main.has-stepbar .pdf-main { height: calc(100% - 61px); }
 @container (max-width: 760px) { .sb-prev span, .sb-where small { display: none; } }
 
