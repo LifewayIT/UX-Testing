@@ -61,7 +61,8 @@
 .doc-divider::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 3px; background: var(--resize-blue, #2563eb); opacity: 0; transition: opacity 120ms; }
 .doc-divider:hover::after, body.is-resizing .doc-divider::after { opacity: 1; }
 /* The selected item stands out more than its session */
-.app.v2 .sess.is-current { background: #fff; border-color: var(--brand); }
+.app.v2 .sess.is-current { background: #fff; border-color: var(--border); }
+.app.v2 .sess.is-viewing { background: #fff; border-color: var(--brand); }
 .app.v2 .sess.is-current .sess-row { background: transparent; }
 .app.v2 .v2-items { padding-left: 24px; }
 .v2-item.is-active { position: relative; background: var(--brand-tint-strong); border: 1.5px solid var(--brand); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
@@ -176,3 +177,4 @@
 
 .v2d-files { margin-top: 12px; }
 .v2d-files .filerow { margin: 0 !important; }
+

@@ -266,7 +266,8 @@
             <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${it.title}</span>
           </nav>
         </header>
-        <section class="hero" aria-labelledby="item-title">
+        <section class="hero v2d-hero" aria-labelledby="item-title">
+          <button type="button" class="icon-btn hero-share" data-action="share" aria-label="Share" data-tip="Share" data-tip-pos="left">${I.share}</button>
           <div class="cover" style="background:${it.cover}" role="img" aria-label="${it.title} cover art (placeholder)"></div>
           <div class="hero-body">
             <div class="eyebrow">${it.eyebrow}</div>
@@ -280,9 +281,6 @@
               return `<button type="button" class="v2d-seg" data-action="v2-detail-session" data-n="${s.n}" aria-label="${tip}" data-tip="${tip}" data-tip-pos="bottom"><span><i style="width:${f * 100}%"></i></span></button>`;
             }).join('')}</div>
             <p class="progress-label">${sessDone} of ${T} sessions complete</p>
-            <div class="hero-actions">
-              <button type="button" class="btn-outline-light" data-action="share">Share</button>
-            </div>
           </div>
         </section>
         <div class="detail-body">
@@ -347,7 +345,8 @@
             <span class="crumb-sep">/</span><span class="crumb-current" aria-current="page">${it.title}</span>
           </nav>
         </header>
-        <section class="hero" aria-labelledby="item-title">
+        <section class="hero v2d-hero" aria-labelledby="item-title">
+          <button type="button" class="icon-btn hero-share" data-action="share" aria-label="Share" data-tip="Share" data-tip-pos="left">${I.share}</button>
           <div class="cover" style="background:${it.cover}" role="img" aria-label="${it.title} cover art (placeholder)"></div>
           <div class="hero-body">
             <div class="eyebrow">${it.eyebrow}</div>
@@ -359,7 +358,6 @@
             <p class="progress-label">${cta.progress}</p>
             <div class="hero-actions">
               <button type="button" class="btn-primary" data-action="resume"><span class="btn-ico">${I.play}</span><span class="btn-text"><b>${esc(cta.label)}</b><small>${cta.sub}</small></span></button>
-              <button type="button" class="btn-outline-light" data-action="share">Share</button>
             </div>
           </div>
         </section>
@@ -533,6 +531,7 @@
   /* Workbook = one chapter per week (session). Day 1–5 scroll inside the week;
      the floating chevrons move between weeks. */
   const DAY_WORDS = ['One', 'Two', 'Three', 'Four', 'Five'];
+  const wkLabel = (s) => (s.intro ? s.title : `Week ${s.n} · ${s.title}`);
   function wbWeekRange(n) {
     const it = ITEMS.study, st = it.workbook.starts;
     return { from: st[n - 1], to: (st[n] || it.workbook.pages + 1) - 1 };
@@ -544,7 +543,20 @@
     const next = it.sessions[n], prevWeek = it.sessions[n - 2];
     const titles = (typeof DAY_TITLES !== 'undefined' && DAY_TITLES[n]) || DAY_GENERIC;
     let pages = '';
-    for (let d = 1; d <= 5; d++) {
+    if (s.intro) { // introduction: front matter, no days
+      for (let pg = week.from; pg <= week.to; pg++) {
+        const first = pg === week.from;
+        pages += `
+          <section class="wb-page" id="wb-p-${pg}" data-page="${pg}" data-day="0">
+            ${isPageBookmarked('workbook', pg) ? RIBBON : ''}
+            ${first ? '<h2 class="wb-day">How to use this workbook</h2>' : ''}
+            <p>This is placeholder introduction content for page ${pg}. It explains how the group sessions and the five days of personal study fit together.</p>
+            <p>A short paragraph stands in for the introduction. The real text will be added later in testing.</p>
+            <div class="wb-pnum">p. ${pg}</div>
+          </section>`;
+      }
+    }
+    for (let d = 1; d <= (s.intro ? 0 : 5); d++) {
       const from = dayPage(n, d), to = d < 5 ? Math.max(from, dayPage(n, d + 1) - 1) : Math.max(from, week.to);
       for (let pg = from; pg <= to; pg++) {
         const entries = it.notebook.filter((e) => e.src.kind === 'workbook' && e.src.page === pg);
@@ -575,16 +587,16 @@
         ${renderDocToolbar('workbook')}
         <div class="reader-wrap">
           <article class="page-card wb-week" style="--fs:${FONT_STEPS[state.fontStep]}">
-            <div class="overline accent-text">Week ${n}</div>
+            <div class="overline accent-text">${s.intro ? 'Before you begin' : `Week ${n}`}</div>
             <h1 class="page-title">${s.title}</h1>
             ${pages}
             ${next ? `<button type="button" class="pg-video" data-action="wb-watch" data-n="${next.n}"><span class="pg-video-ico">${I.playSm}</span><span><b>Watch Session ${next.n} video</b><small>${next.title} · ${next.min} min</small></span></button>` : ''}
           </article>
         </div>
         <div class="float-nav">
-          <button type="button" class="float-chip" data-action="wb-week" data-dir="-1" ${prevWeek ? '' : 'disabled'} aria-label="${prevWeek ? `Previous week: Week ${n - 1} · ${esc(prevWeek.title)}` : 'No previous week'}" data-tip="${prevWeek ? `Week ${n - 1} · ${esc(prevWeek.title)}` : ''}" data-tip-pos="top">${I.back}</button>
+          <button type="button" class="float-chip" data-action="wb-week" data-dir="-1" ${prevWeek ? '' : 'disabled'} aria-label="${prevWeek ? `Previous: ${esc(wkLabel(prevWeek))}` : 'No previous week'}" data-tip="${prevWeek ? esc(wkLabel(prevWeek)) : ''}" data-tip-pos="top">${I.back}</button>
           <span class="page-pill" data-bind="wb-pill">p. ${p}</span>
-          <button type="button" class="float-chip" data-action="wb-week" data-dir="1" ${next ? '' : 'disabled'} aria-label="${next ? `Next week: Week ${n + 1} · ${esc(next.title)}` : 'No next week'}" data-tip="${next ? `Week ${n + 1} · ${esc(next.title)}` : ''}" data-tip-pos="top">${I.chevRight}</button>
+          <button type="button" class="float-chip" data-action="wb-week" data-dir="1" ${next ? '' : 'disabled'} aria-label="${next ? `Next: ${esc(wkLabel(next))}` : 'No next week'}" data-tip="${next ? esc(wkLabel(next)) : ''}" data-tip-pos="top">${I.chevRight}</button>
         </div>
       </div>`;
   }
@@ -960,7 +972,7 @@
   // V2: when the main view + right document pane leave too little room, the left pane opens as an overlay
   function v2PaneMode() {
     if (!V2) return;
-    const room = winW() - 56 - state.paneW - (state.docPdf ? (state.docW || 440) : 0);
+    const room = winW() - 56 - state.paneW - (state.docPdf ? (state.docW || docDefW()) : 0);
     $('.app').classList.toggle('pane-overlay', !!state.docPdf && room < 720);
   }
   function updateChrome() {
@@ -1108,6 +1120,13 @@
       ${loaded ? liveBtn() : `<button type="button" class="btn-outline sm ci-btn w-not-compact" data-action="play-session" data-n="${s.n}" tabindex="-1" aria-hidden="true">Watch</button>`}
     </li>`;
   }
+  // V2: the session whose piece is open in the main view (falls back to the current session)
+  function viewingN() {
+    const k = v2ActiveKey();
+    if (k) return +k.split('-')[1];
+    if (state.view === 'workbook') return wbSessionOf(state.wbPage || continuePage().page);
+    return IT().current;
+  }
   function sessionRow(s) {
     const it = IT(), isCur = s.n === it.current, expandable = s.contents.length > 0;
     const open = expandable && it.expanded.has(s.n), sub = rowSub(s);
@@ -1121,7 +1140,7 @@
       : v2Count ? `<small><span class="w-compact">${s.min} min</span><span class="w-not-compact">${s.min} min · ${v2Count}</span></small>`
       : `<small><span class="w-compact">${s.min} min</span><span class="w-normal">${s.min} min${s.done && !expandable ? ' · Watched' : ''}${expandable ? ` · ${nItems} items` : ''}</span><span class="w-wide">${s.min} min${s.done ? ' · Watched' : ''}${counts(s)}</span></small>`;
     const text = `<span class="sess-text"><b>${s.title}</b><span class="sess-summary w-wide">${s.summary}</span>${s.time ? `<small class="sess-when">${s.time} · ${s.speaker}</small>` : ''}${meta}</span>`;
-    const cls = `sess ${isCur ? 'is-current' : ''} ${open ? 'is-open' : ''}`;
+    const cls = `sess ${isCur ? 'is-current' : ''} ${open ? 'is-open' : ''} ${V2 && viewingN() === s.n ? 'is-viewing' : ''}`;
     const thumb = V2 ? '' : `<span class="thumb" style="background:${s.thumb}"></span>`; // V2: thumbnails only on video items
     if (!expandable) {
       return `<li class="${cls}"><button type="button" class="sess-row" data-action="${isLoaded(s) ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${isLoaded(s) ? (state.playing ? 'Pause' : 'Resume') : 'Play'} ${esc(s.title)}">${status}${thumb}${text}${isLoaded(s) ? '<span class="play-dot" aria-hidden="true"></span>' : ''}<span class="row-play" aria-hidden="true">${isLoaded(s) && state.playing ? I.pause : I.playSm}</span></button></li>`;
@@ -1615,14 +1634,14 @@
     const menuOpen = state.tbMenu;
     let title = '';
     if (isPdf) title = state.mainPdf.title;
-    else if (kind === 'workbook') { const p = state.wbPage || continuePage().page; title = `Session ${wbSessionOf(p)} · Day ${wbDayOf(p)}`; }
+    else if (kind === 'workbook') { const p = state.wbPage || continuePage().page, wn = wbSessionOf(p); title = ITEMS.study.sessions[wn - 1].intro ? 'Introduction' : `Session ${wn} · Day ${wbDayOf(p)}`; }
     else title = `Chapter ${chapterOf(state.page).n} · ${chapterOf(state.page).title}`;
     let menu = '';
     if (menuOpen === 'pages' && isPdf) {
       menu = `<div class="tb-menu" role="menu" data-action="noop">${Array.from({ length: state.mainPdf.pages }, (_, i) => `<button type="button" role="menuitem" class="${(state.mainPdf.page || 1) === i + 1 ? 'is-on' : ''}" data-action="tb-goto-page" data-page="${i + 1}"><span class="tb-thumb"></span>Page ${i + 1}</button>`).join('')}</div>`;
     } else if (menuOpen === 'contents') {
       const rows = kind === 'workbook'
-        ? ITEMS.study.sessions.map((s, i) => { const p = ITEMS.study.workbook.starts[i]; return `<button type="button" role="menuitem" class="${wbSessionOf(state.wbPage || 59) === s.n ? 'is-on' : ''}" data-action="wb-page" data-page="${p}"><span>Week ${s.n} · ${s.title}</span><small>p. ${p}</small></button>`; })
+        ? ITEMS.study.sessions.map((s, i) => { const p = ITEMS.study.workbook.starts[i]; return `<button type="button" role="menuitem" class="${wbSessionOf(state.wbPage || 59) === s.n ? 'is-on' : ''}" data-action="wb-page" data-page="${p}"><span>${wkLabel(s)}</span><small>p. ${p}</small></button>`; })
         : ITEMS.ebook.chapters.map((c) => `<button type="button" role="menuitem" class="${chapterOf(state.page).n === c.n ? 'is-on' : ''}" data-action="ebook-page" data-page="${c.page}"><span>${c.n} · ${c.title}</span><small>p. ${c.page}</small></button>`);
       menu = `<div class="tb-menu tb-menu-wide" role="menu" data-action="noop">${rows.join('')}</div>`;
     }
@@ -1941,8 +1960,19 @@
     }
     leavePlayerForBook();
     state.wbPage = page;
+    const wk = wbSessionOf(page), it = ITEMS.study;
+    if (!it.expanded.has(wk)) { it.expanded.clear(); if (it.sessions[wk - 1].contents.length) it.expanded.add(wk); }
     goView('workbook');
     if (!focusId) requestAnimationFrame(() => scrollWbTo(page));
+    revealPaneSession(wk);
+  }
+  // Scroll the Sessions list so a session (and its open items) is in view
+  function revealPaneSession(n) {
+    if (!state.paneOpen || state.tab !== 'sessions') return;
+    requestAnimationFrame(() => {
+      const items = $(`#sess-${n}-items`), li = items ? items.closest('.sess') : $$('#pane-body .sess')[n - 1];
+      if (li) li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
   }
   function openReader(page, focusId) {
     state.page = Math.min(ITEMS.ebook.pages, Math.max(1, page));
@@ -2097,7 +2127,7 @@
         $('#pane-body').scrollTop = 0; renderPaneBody(); updateChrome(); syncURL(); return;
       }
       case 'v2-detail-session': { // detail page → open the Sessions pane on that session
-        it.expanded.add(n); state.tab = 'sessions';
+        it.expanded.clear(); it.expanded.add(n); state.tab = 'sessions';
         if (!state.paneOpen) setPaneOpen(true);
         renderPaneBody(); updateChrome(); syncURL();
         const li = $(`#sess-${n}-items`); if (li) li.closest('.sess').scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -2251,7 +2281,11 @@
       case 'ci-more': { if (!it.moreOpen) it.moreOpen = new Set(); it.moreOpen.add(n); return renderPaneBody(); }
       case 'toggle-session': {
         const li = el.closest('.sess'), open = !it.expanded.has(n);
-        if (open) it.expanded.add(n); else it.expanded.delete(n);
+        if (open) { // only one session open at a time
+          it.expanded.clear();
+          $$('.sess.is-open').forEach((o) => { if (o === li) return; o.classList.remove('is-open'); const r = $('.sess-row', o); if (r) r.setAttribute('aria-expanded', 'false'); const l = $('.ci-list', o); if (l) l.hidden = true; });
+          it.expanded.add(n);
+        } else it.expanded.delete(n);
         li.classList.toggle('is-open', open);
         el.setAttribute('aria-expanded', String(open));
         $('.ci-list', li).hidden = !open;
@@ -2513,8 +2547,13 @@
     return html;
   }
   // Clicking a piece of a session puts it in the main view
+  // Default width of the document pane beside the video: roomy, but leaves the video at least ~520px
+  const docDefW = () => Math.max(320, Math.min(600, winW() - 56 - 520));
   function v2Open(d) {
     const it = IT(), n = +d.n;
+    // Keep the Sessions pane in step: open this session (only) and bring it into view
+    if (!it.expanded.has(n) || it.expanded.size > 1) { it.expanded.clear(); it.expanded.add(n); }
+    if (d.kind !== 'day') requestAnimationFrame(() => revealPaneSession(n));
     if (d.kind === 'video') { state.backTo = null; return openSession(n, true); }
     if (d.kind === 'day') return openWorkbook(+d.page);
     const x = it.sessions[n - 1].contents[+d.i];
@@ -2569,7 +2608,7 @@
     v2PaneMode();
     if (!d) { dp.hidden = true; dp.innerHTML = ''; return; }
     dp.hidden = false;
-    dp.style.width = (state.docW || 440) + 'px';
+    dp.style.width = (state.docW || docDefW()) + 'px';
     dp.innerHTML = `<div class="doc-divider" data-action="noop" title="Drag to resize. Double-click to reset." role="separator" aria-orientation="vertical" aria-label="Resize document pane"></div>
       <header class="docpane-head">
         <h2 class="pdf-title">${esc(d.title)}</h2>
@@ -2605,7 +2644,7 @@
   });
   document.addEventListener('dblclick', (e) => {
     if (!(e.target.closest && e.target.closest('.doc-divider'))) return;
-    state.docW = 440; $('#docpane').style.width = '440px'; fitPdf('doc');
+    state.docW = docDefW(); $('#docpane').style.width = state.docW + 'px'; fitPdf('doc');
   });
   function v2CloseDoc() {
     state.docPdf = null;

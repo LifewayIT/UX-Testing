@@ -1149,3 +1149,12 @@ body.is-media-playing .play-dot, body.is-media-playing .live::before { animation
 .pdf-page.dq > .dq-h:first-of-type:not(.dq-band ~ .dq-h) { margin-top: 0; }
 
 .ring-label:empty { display: none; }
+
+/* Doc toolbar title: more prominent (both versions) */
+.tb-title { font-size: 14px; font-weight: 700; color: var(--text); letter-spacing: -.005em; }
+
+/* Study detail (both versions): share icon in the banner's top-right */
+.v2d-hero { position: relative; }
+.hero-share { position: absolute; top: 16px; right: 16px; width: 38px; height: 38px; border-radius: 50%; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); display: grid; place-items: center; }
+.hero-share:hover { background: rgba(255,255,255,.18); }
+.hero-share:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }

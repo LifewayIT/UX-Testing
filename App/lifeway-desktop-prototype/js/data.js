@@ -27,8 +27,9 @@ window.DATA = {
       defaultSession: 4,
       defaultWatched: 1122, // 18:42
       sessions: [
-        { n: 1, title: 'Knowing God Is Always at Work', min: 42, secs: 2534, summary: 'God is always at work around you.', thumb: 'linear-gradient(148deg,#2f3e56 14%,#d8b27a 86%)', contents: [] },
-        { n: 2, title: 'God Pursues a Love Relationship', min: 38, secs: 2290, summary: 'God pursues a continuing love relationship with you.', thumb: 'linear-gradient(148deg,#5a3b2e 14%,#e2b56b 86%)', contents: [] },
+        { n: 1, intro: true, title: 'Introduction to Experiencing God', min: 14, secs: 845, summary: 'An overview of the study and how each week works.', thumb: 'linear-gradient(148deg,#2f3e56 14%,#d8b27a 86%)', contents: [] },
+        { n: 2, title: 'God Pursues a Love Relationship', min: 38, secs: 2290, summary: 'God pursues a continuing love relationship with you.', thumb: 'linear-gradient(148deg,#5a3b2e 14%,#e2b56b 86%)',
+          contents: [WB(1, 'Opening the week', 18), VG(2)] },
         { n: 3, title: 'Love and God’s Invitation', min: 45, secs: 2702, summary: 'God invites you to join Him in His work.', thumb: 'linear-gradient(148deg,#24323a 14%,#8fb3b0 86%)',
           contents: [WB(1, 'Opening the week', 32), VG(3)] },
         { n: 4, title: 'God Speaks, Part 1', min: 42, secs: 2530, summary: 'How God speaks through Scripture, prayer, circumstances and the church.', thumb: 'linear-gradient(148deg,#2a3a3a 14%,#9fb3a0 86%)',
@@ -45,7 +46,12 @@ window.DATA = {
             WB(1, 'Opening the week', 92),
             VG(6)
           ] },
-        { n: 7, title: 'Adjusting Your Life to God', min: 41, secs: 2476, summary: 'What it costs to follow where God is working.', thumb: 'linear-gradient(148deg,#1f3236 14%,#a6c6b5 86%)', contents: [] },
+        { n: 7, title: 'Adjusting Your Life to God', min: 41, secs: 2476, summary: 'What it costs to follow where God is working.', thumb: 'linear-gradient(148deg,#1f3236 14%,#a6c6b5 86%)',
+          contents: [
+            WB(1, 'Opening the week', 112),
+            VG(7),
+            { kind: 'file', title: 'Life adjustments worksheet', sub: 'PDF · 120 KB', meta: '1 page', pages: 1 }
+          ] },
         { n: 8, title: 'Experiencing God Through Obedience', min: 47, secs: 2826, summary: 'Obedience as the path to knowing God.', thumb: 'linear-gradient(148deg,#2c3a2c 14%,#c5ad6a 86%)',
           contents: [WB(1, 'Opening the week', 132), VG(8)] }
       ]
@@ -137,7 +143,7 @@ window.DATA.items.study.notebook = [
   { id: 'n9',  type: 'note',      group: 2, text: 'Rewatch this part with Sarah before group.', src: { kind: 'video', n: 2, t: 760 }, added: 'earlier', ts: 4 },
   { id: 'n10', type: 'highlight', group: 2, color: 'yellow', text: 'A relationship, not a checklist.', src: { kind: 'workbook', n: 2, page: 18, day: 1 }, added: 'earlier', ts: 3 },
   { id: 'n11', type: 'highlight', group: 2, color: 'pink', text: 'You will seek me and find me when you seek me with all your heart.', src: { kind: 'bible', ref: 'Jeremiah 29:13' }, added: 'earlier', ts: 2 },
-  { id: 'n12', type: 'highlight', group: 1, color: 'green', text: 'Look around before you look ahead.', src: { kind: 'workbook', n: 1, page: 12, day: 5 }, added: 'earlier', ts: 1 }
+  { id: 'n12', type: 'highlight', group: 2, color: 'green', text: 'Look around before you look ahead.', src: { kind: 'workbook', n: 2, page: 26, day: 3 }, added: 'earlier', ts: 1 }
 ];
 window.DATA.items.event.notebook = [];
 window.DATA.items.ebook.notebook = [
@@ -264,6 +270,7 @@ window.ICONS = (function () {
     panelClose: s('<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M15 3v18M8 9l3 3-3 3"/>'),
     panelOpen: s('<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M15 3v18M10 9l-3 3 3 3"/>'),
     sessions: s('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>'),
+    share: s('<path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>'),
     notebook: s('<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l2 2M12 20h8"/>'),
     resources: s('<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/>'),
     sizeCompact: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="15.5" y="7.5" width="3" height="9" rx="1" fill="currentColor" stroke="none"/></svg>',
