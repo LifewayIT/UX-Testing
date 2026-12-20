@@ -985,6 +985,19 @@ button.strip-ring:hover { background: var(--surface-section); }
    ===================================================================== */
 /* Placeholder video frame */
 .video-bg, .dock-thumb-bg { background: linear-gradient(rgba(0,0,0,.12), rgba(0,0,0,.28)), url('../assets/video-still.jpg') center / cover no-repeat; }
+/* Each video gets its own look of the still (set inline by videoLook() in app.js): crop, mirror, color, tint */
+.video-bg, .dock-thumb-bg {
+  /* Flip and zoom around the center, then pan within the zoomed margin so the frame is always filled */
+  transform: scaleX(var(--v-flip, 1)) scale(var(--v-zoom, 1)) translate(var(--v-tx, 0%), var(--v-ty, 0%));
+  transform-origin: 50% 50%;
+  filter: var(--v-filter, none);
+  transition: filter 300ms ease;
+}
+.video-bg::after, .dock-thumb-bg::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: var(--v-tint, transparent);
+  mix-blend-mode: soft-light; opacity: .55;
+}
 .center-btn { background: var(--brand); color: #1f1f1f; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 .center-btn:hover { background: #ffc24d; }
 

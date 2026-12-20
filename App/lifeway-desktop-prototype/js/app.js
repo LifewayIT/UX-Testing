@@ -446,7 +446,7 @@
           <span class="spacer"></span>
         </header>
         <div class="video ${state.playing ? 'is-playing' : ''}" id="video" data-action="toggle-play" aria-label="Video player">
-          <div class="video-bg"></div>
+          <div class="video-bg" ${videoLook()}></div>
           <div class="video-caption" ${state.cc ? '' : 'hidden'}>[Placeholder captions]</div>
           <button type="button" class="center-btn" data-action="toggle-play" data-bind="play-btn" aria-label="${state.playing ? 'Pause' : 'Play'}">${state.playing ? I.pause : I.play}</button>
           <div class="endcard" data-bind="endcard" ${ec ? '' : 'hidden'} data-action="noop">${ec}</div>
@@ -792,6 +792,34 @@
   /* =====================================================================
      DOCKED VIDEO + MINI-PLAYER
      ===================================================================== */
+  /* Placeholder video frame: every video (session or extra) gets its own crop, mirror, color and tint of the
+     one still image, so moving to a different video visibly changes the picture. The tint uses the session's
+     thumbnail colors so the list thumbnail and the player match. */
+  const VIDEO_LOOKS = [
+    // px / py: where the crop sits, from -1 (left / top edge) to 1 (right / bottom edge)
+    { zoom: 1,    px: 0,    py: 0,    flip: 1,  hue: 0,   sat: 1,    bri: 1 },
+    { zoom: 1.45, px: -1,   py: -.6,  flip: -1, hue: 18,  sat: 1.1,  bri: 1.05 },
+    { zoom: 1.4,  px: 1,    py: .5,   flip: 1,  hue: -22, sat: .85,  bri: .95 },
+    { zoom: 1.3,  px: .4,   py: -1,   flip: -1, hue: 40,  sat: 1.15, bri: 1.08 },
+    { zoom: 1.5,  px: -.6,  py: 1,    flip: 1,  hue: -45, sat: .9,   bri: .9 },
+    { zoom: 1.55, px: .8,   py: -.3,  flip: -1, hue: 65,  sat: 1,    bri: 1.02 },
+    { zoom: 1.2,  px: -.3,  py: .4,   flip: 1,  hue: 160, sat: .7,   bri: .92 },
+    { zoom: 1.6,  px: .2,   py: -.5,  flip: -1, hue: -80, sat: 1.2,  bri: 1 }
+  ];
+  function videoLook() {
+    const m = MI();
+    if (!m || !m.sessions) return '';
+    const s = m.sessions[(m.current || 1) - 1];
+    const seed = state.clip
+      ? 3 + [...state.clip.title].reduce((a, ch) => a + ch.charCodeAt(0), 0)
+      : s.n - 1 + (m.id === 'event' ? 3 : 0);
+    const L = VIDEO_LOOKS[seed % VIDEO_LOOKS.length];
+    // Pan only as far as the zoom allows, so the frame always stays fully covered (no gaps at the edges)
+    const reach = ((L.zoom - 1) / (2 * L.zoom)) * 100;
+    const tx = (L.px * reach).toFixed(2), ty = (L.py * reach).toFixed(2);
+    return `style="--v-zoom:${L.zoom};--v-tx:${tx}%;--v-ty:${ty}%;--v-flip:${L.flip};--v-filter:hue-rotate(${L.hue}deg) saturate(${L.sat}) brightness(${L.bri});--v-tint:${s.thumb}"`;
+  }
+
   function soundBars() {
     return `<span class="sound-bars ${state.playing ? 'is-on' : ''}" data-bind="bars" aria-label="${state.playing ? 'Audio playing' : 'Paused'}"><i></i><i></i><i></i><i></i></span>`;
   }
@@ -812,7 +840,7 @@
     if (showDock && state.dockBar) {
       dock.className = 'pane-dock is-bar';
       dock.innerHTML = `
-        <button type="button" class="dock-thumb" data-action="toggle-play" aria-label="${ppLabel}" data-bind="play-btn-wrap"><span class="dock-thumb-bg"></span>${pp}</button>
+        <button type="button" class="dock-thumb" data-action="toggle-play" aria-label="${ppLabel}" data-bind="play-btn-wrap"><span class="dock-thumb-bg" ${videoLook()}></span>${pp}</button>
         <span class="dock-bar-text">
           <b>${esc(mediaTitle())}</b>
           <span class="dock-bar-line"><span class="mini-bar"><i data-bind="fill" style="width:${pct}%"></i></span><small data-bind="time">${fmt(m.obj.watched)} / ${fmt(m.secs)}</small></span>
@@ -825,7 +853,7 @@
       dock.className = 'pane-dock';
       dock.innerHTML = `
         <div class="dock-video ${state.playing ? 'is-playing' : ''}" data-action="toggle-play">
-          <div class="video-bg"></div>
+          <div class="video-bg" ${videoLook()}></div>
           <div class="dock-controls">
             <button type="button" class="seek-btn" data-action="seek-rel" data-d="-10" aria-label="Back 10 seconds" data-tip="Back 10 seconds" data-tip-pos="bottom">${I.back10}</button>
             <button type="button" class="center-btn sm" data-action="toggle-play" data-bind="play-btn" aria-label="${ppLabel}">${state.playing ? I.pause : I.play}</button>
@@ -848,7 +876,7 @@
     if (showMini) {
       mini.innerHTML = `
         <div class="mini-video ${state.playing ? 'is-playing' : ''}">
-          <div class="video-bg"></div>
+          <div class="video-bg" ${videoLook()}></div>
           <div class="mini-grip" data-bind="mini-grip" aria-hidden="true"></div>
           <div class="mini-resize" title="Drag to resize" aria-hidden="true"></div>
           <button type="button" class="center-btn sm" data-action="toggle-play" data-bind="play-btn" aria-label="${ppLabel}">${state.playing ? I.pause : I.play}</button>
@@ -1129,7 +1157,7 @@
   }
   function videoRow(s) {
     const isCur = s.n === IT().current, loaded = isLoaded(s);
-    const inProg = s.watched > 0 && s.watched < s.secs && (!s.done || isCur);
+    const inProg = (s.watched > 0 && s.watched < s.secs && (!s.done || isCur)) || (NOW_DOT && loaded); // test variants: loaded video always shows a ticking time
     const bar = inProg ? `<span class="mini-bar"><i ${isCur ? 'data-bind="vid-fill"' : ''} style="width:${(s.watched / s.secs) * 100}%"></i></span>` : '';
     const sub = inProg ? `<small class="accent w-not-compact" ${isCur ? 'data-bind="vid-sub"' : ''}>${fmt(s.watched)} of ${fmt(s.secs)}</small>` : `<small class="w-not-compact">${s.done ? 'Watched' : 'Not started'}</small>`;
     // Active whenever this session's video is in the main view — including a fresh load where nothing has played yet
@@ -1137,8 +1165,8 @@
     // Test variants: the video is floating over another item → clicking its row brings it back to the main view
     const floatingHere = FLOAT_VIDEO && !V2 && loaded && state.docked && state.view !== 'player';
     return `<li class="ci ci-video ${loaded ? 'is-playing' : ''} ${viewing ? 'is-viewing' : ''}">
-      <button type="button" class="ci-main" data-action="${floatingHere ? 'dock-expand' : loaded ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${floatingHere ? 'Open' : loaded ? (state.playing ? 'Pause' : 'Resume') : 'Watch'} Session ${s.n} video${floatingHere ? ' in the main view' : ''}">
-        <span class="ci-tile vid">${I.playSm}</span><span class="ci-text"><b>Session video</b>${sub}${bar}</span><span class="ci-meta w-wide">${s.min} min</span>
+      <button type="button" class="ci-main" data-action="${floatingHere ? 'dock-expand' : loaded || viewing ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${floatingHere ? 'Open' : loaded || viewing ? (state.playing ? 'Pause' : 'Play') : 'Watch'} Session ${s.n} video${floatingHere ? ' in the main view' : ''}">
+        <span class="ci-tile vid">${NOW_DOT && loaded && state.playing ? I.pause : I.playSm}</span><span class="ci-text"><b>Session video</b>${sub}${bar}</span><span class="ci-meta w-wide">${s.min} min</span>
       </button>
       ${loaded ? liveBtn() : `<button type="button" class="btn-outline sm ci-btn w-not-compact" data-action="play-session" data-n="${s.n}" tabindex="-1" aria-hidden="true">Watch</button>`}
     </li>`;
@@ -1180,7 +1208,9 @@
       : `<small><span class="w-compact">${s.min} min</span><span class="w-normal">${s.min} min${s.done && !expandable ? ' · Watched' : ''}${expandable ? ` · ${nItems} items` : ''}</span><span class="w-wide">${s.min} min${s.done ? ' · Watched' : ''}${counts(s)}</span></small>`;
     const text = `<span class="sess-text"><b>${s.title}</b><span class="sess-summary w-wide">${s.summary}</span>${s.time ? `<small class="sess-when">${s.time} · ${s.speaker}</small>` : ''}${meta}</span>`;
     const cls = `sess ${isCur ? 'is-current' : ''} ${open ? 'is-open' : ''} ${V2 && viewingN() === s.n ? 'is-viewing' : ''}`;
-    const thumb = GROUPED ? '' : `<span class="thumb" style="background:${s.thumb}"></span>`; // grouped list: thumbnails only on video items
+    // Grouped list: thumbnails only on video items — a session that is just a video (e.g. the Introduction) is one
+    const videoOnlyThumb = GROUPED && !V2 && !expandable ? `<span class="v2-thumb sess-vthumb w-not-compact" style="background:${s.thumb}"><span>${I.playSm}</span></span>` : '';
+    const thumb = GROUPED ? videoOnlyThumb : `<span class="thumb" style="background:${s.thumb}"></span>`;
     if (!expandable) {
       return `<li class="${cls}"><button type="button" class="sess-row" data-action="${isLoaded(s) ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${isLoaded(s) ? (state.playing ? 'Pause' : 'Resume') : 'Play'} ${esc(s.title)}">${status}${thumb}${text}${isLoaded(s) ? `<span class="play-dot ${NOW_DOT && !state.playing ? 'is-steady' : ''}" aria-hidden="true"></span>` : ''}<span class="row-play" aria-hidden="true">${isLoaded(s) && state.playing ? I.pause : I.playSm}</span></button></li>`;
     }
@@ -1770,6 +1800,11 @@
       const rf = $('[data-bind="row-fill"]'); if (rf) rf.style.width = (c.watched / c.secs) * 100 + '%';
       const vs = $('[data-bind="vid-sub"]'); if (vs) vs.textContent = `${fmt(c.watched)} of ${fmt(c.secs)}`;
       const vf = $('[data-bind="vid-fill"]'); if (vf) vf.style.width = (c.watched / c.secs) * 100 + '%';
+      if (!state.clip) { // grouped list (test variants): Session video time, bar and ring tick while it plays
+        const s2 = $('[data-bind="v2-vid-sub"]'); if (s2) s2.textContent = `${fmt(c.watched)} of ${fmt(c.secs)}`;
+        const f2 = $('[data-bind="v2-vid-fill"]'); if (f2) f2.style.width = (c.watched / c.secs) * 100 + '%';
+        const r2 = $('[data-bind="v2-vid-ring"]'); if (r2) r2.setAttribute('stroke-dashoffset', String(37.7 * (1 - c.watched / c.secs)));
+      }
       const fc = $('[data-bind="foot-chip"] span');
       if (fc && !state.clip && state.view === 'player') fc.textContent = `Video ${fmt(c.watched)}`;
       updateRing();
@@ -2342,7 +2377,16 @@
       }
       case 'ebook-page': state.tbMenu = null; return openReader(parseInt(el.dataset.page, 10));
       case 'toggle-bookmark': return toggleBookmark(el.dataset.scope || 'main');
-      case 'open-file': return openPdf(it.sessions[n - 1].contents[parseInt(el.dataset.i, 10)], `${it.title} · Session ${n}`);
+      case 'open-file': if (TEST.filesMain) { // test variant: session-list PDFs open in the main view (a playing video floats)
+        const x = it.sessions[n - 1].contents[parseInt(el.dataset.i, 10)];
+        if (state.pdf) closePdf(true);
+        const back = state.view === 'pdf' ? state.mainPdfBack : { view: state.view, wbPage: state.wbPage || continuePage().page };
+        if (state.view === 'player') leavePlayerForBook();
+        state.mainPdf = { id: x.id || null, title: x.title, sub: `${it.title} · Session ${n}`, pages: x.pages || 1, zoom: 100, page: 1 };
+        state.mainPdfBack = back;
+        return goView('pdf');
+      }
+      return openPdf(it.sessions[n - 1].contents[parseInt(el.dataset.i, 10)], `${it.title} · Session ${n}`);
       case 'pane-toggle': return setPaneOpen(!state.paneOpen);
       case 'pane-tab': return selectTab(el.dataset.tab);
       case 'pane-width': setPaneW(RANGES[el.dataset.range].def, true); syncURL(); return;
@@ -2467,7 +2511,7 @@
   const v2St = {
     done: () => `<span class="v2-st is-done">${I.check}</span>`,
     open: () => '<span class="v2-st is-open"></span>',
-    part: (f) => `<span class="v2-st"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border)" stroke-width="2"/><circle cx="8" cy="8" r="6" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round" stroke-dasharray="37.7" stroke-dashoffset="${37.7 * (1 - f)}" transform="rotate(-90 8 8)"/></svg></span>`
+    part: (f, live) => `<span class="v2-st"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border)" stroke-width="2"/><circle ${live ? 'data-bind="v2-vid-ring"' : ''} cx="8" cy="8" r="6" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round" stroke-dasharray="37.7" stroke-dashoffset="${37.7 * (1 - f)}" transform="rotate(-90 8 8)"/></svg></span>`
   };
   function v2Item(o) {
     // o: { key, kind, n, d, i, page, st, title, sub, thumb, bar }
@@ -2475,10 +2519,15 @@
     // Test variants: status (check / circle / ring) stays as is; the active row gets a left bar (CSS) and the playing video a pulsing dot on the right
     const pulsing = NOW_DOT && playingKey() === o.key;
     const dot = NOW_DOT ? o.st : active ? '<span class="v2-st is-now"><span class="play-dot"></span></span>' : o.st;
-    return `<button type="button" class="v2-item ${active ? 'is-active' : ''}" data-action="v2-open" data-kind="${o.kind}" data-n="${o.n}" ${o.i != null ? `data-i="${o.i}"` : ''} ${o.page ? `data-page="${o.page}"` : ''} aria-current="${active}">
+    // Test variants: clicking the video that's already in the main view plays / pauses it; the thumbnail shows pause while it plays
+    const toggles = NOW_DOT && active && state.view === 'player' && (o.kind === 'video' || o.kind === 'extra');
+    const action = toggles ? 'toggle-play' : 'v2-open';
+    const label = toggles ? `aria-label="${state.playing ? 'Pause' : 'Play'} ${esc(o.title)}"` : '';
+    const live = o.live ? 'data-bind' : 'data-x'; // the loaded session video updates as it plays (see updateLive)
+    return `<button type="button" class="v2-item ${active ? 'is-active' : ''}" data-action="${action}" data-kind="${o.kind}" data-n="${o.n}" ${o.i != null ? `data-i="${o.i}"` : ''} ${o.page ? `data-page="${o.page}"` : ''} aria-current="${active}" ${label}>
       ${dot}
-      ${o.thumb ? `<span class="v2-thumb w-not-compact" style="background:${o.thumb}"><span>${I.playSm}</span></span>` : ''}
-      <span class="v2-text"><b>${esc(o.title)}</b>${o.sub ? `<small>${o.sub}</small>` : ''}${o.bar != null ? `<span class="mini-bar"><i style="width:${o.bar * 100}%"></i></span>` : ''}</span>
+      ${o.thumb ? `<span class="v2-thumb w-not-compact" style="background:${o.thumb}"><span>${pulsing ? I.pause : I.playSm}</span></span>` : ''}
+      <span class="v2-text"><b>${esc(o.title)}</b>${o.sub ? `<small ${live}="v2-vid-sub">${o.sub}</small>` : ''}${o.bar != null ? `<span class="mini-bar"><i ${live}="v2-vid-fill" style="width:${o.bar * 100}%"></i></span>` : ''}</span>
       ${pulsing ? nowDot(true) : ''}
     </button>`;
   }
@@ -2584,13 +2633,14 @@
   function renderV2Items(s) {
     const it = IT(), isCur = s.n === it.current;
     const p = v2Pieces(s);
-    const inProg = s.watched > 0 && s.watched < s.secs;
+    const live = NOW_DOT && isLoaded(s); // test variants: the loaded video always shows its time + bar so they can tick
+    const inProg = (s.watched > 0 && s.watched < s.secs) || live;
     const doneSt = (key, fallback) => (v2IsDone(key) ? v2St.done() : fallback);
     let html = '<div class="v2-group">Group session</div>';
-    html += v2Item({ key: `video-${s.n}`, kind: 'video', n: s.n, title: 'Session video', thumb: s.thumb,
+    html += v2Item({ key: `video-${s.n}`, kind: 'video', n: s.n, title: 'Session video', thumb: s.thumb, live,
       sub: inProg ? `${fmt(s.watched)} of ${fmt(s.secs)}` : s.done ? `${s.min} min · Watched` : `${s.min} min`,
       bar: inProg ? s.watched / s.secs : null,
-      st: doneSt(`video-${s.n}`, inProg ? v2St.part(s.watched / s.secs) : v2St.open()) });
+      st: doneSt(`video-${s.n}`, inProg ? v2St.part(s.watched / s.secs, live) : v2St.open()) });
     if (p.vg >= 0) html += v2Item({ key: `file-${s.n}-${p.vg}`, kind: 'file', n: s.n, i: p.vg, title: 'Discussion questions', sub: `For group time · ${s.contents[p.vg].pages || 2} pages`, st: doneSt(`file-${s.n}-${p.vg}`, v2St.open()) });
     p.others.forEach(({ x, i }) => {
       const key = `${x.kind === 'extra' ? 'extra' : 'file'}-${s.n}-${i}`;

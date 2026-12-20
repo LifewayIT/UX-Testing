@@ -20,3 +20,6 @@ body.is-media-playing .play-dot.is-steady { animation: none; opacity: 1; }
 .ci.is-viewing::before { content: ""; position: absolute; left: -9px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--brand); }
 .ci.is-viewing .ci-main:hover { background: transparent; }
 .ci.is-viewing .ci-text b { font-weight: 700; }
+
+/* Pause icon on video thumbnails while playing: keep it the same size as the play icon */
+.ci-tile.vid svg { width: 13px; height: 13px; }
