@@ -1,0 +1,22 @@
+/* =====================================================================
+   Session-list test variants — shared by Version 1 and Version 2
+   (loaded after ../../css/app.css)
+   ===================================================================== */
+
+/* No size switcher on the pane (drag the divider to resize) */
+.sizes { display: none; }
+
+/* Now-viewing dot: pulses on the playing video (base rule), steady on the item being viewed */
+.play-dot.is-steady,
+body.is-media-playing .play-dot.is-steady { animation: none; opacity: 1; }
+
+/* Active session group: softer tint than the base (#fff6e3) and a lighter outline */
+.sess.is-current { background: #fffaf0; border-color: #f9e3b4; }
+
+/* Active list item (Version 1 rows): tinted card, brand outline, vertical bar on the left.
+   The session video row loses its white card so it matches the other items. */
+.ci-video { background: transparent; box-shadow: none; }
+.ci.is-viewing { position: relative; background: var(--brand-tint-strong); box-shadow: inset 0 0 0 1.5px var(--brand), 0 1px 3px rgba(0,0,0,.06); }
+.ci.is-viewing::before { content: ""; position: absolute; left: -9px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--brand); }
+.ci.is-viewing .ci-main:hover { background: transparent; }
+.ci.is-viewing .ci-text b { font-weight: 700; }

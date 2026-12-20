@@ -1,0 +1,43 @@
+/* =====================================================================
+   Version 2 — grouped session list
+   Group session: Session video, Discussion questions
+   On your own · Workbook: Day 1–5 with page numbers and checkmarks
+   No session thumbnails; thumbnails only next to videos
+   ===================================================================== */
+
+/* Current session keeps the base light tint behind the group (same as Version 1) */
+
+/* Hide the session-level playing dot: the dot lives on the item itself */
+.play-dot-btn { display: none; }
+
+/* Items inside an expanded session */
+.v2-items { padding: 4px 8px 10px 24px; display: flex; flex-direction: column; gap: 2px; }
+.v2-group { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-2); padding: 10px 8px 4px; }
+.v2-item { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 10px; text-align: left; border: 1px solid transparent; }
+.v2-item:hover { background: rgba(0,0,0,.04); }
+.v2-item.is-active { background: var(--brand-tint-strong); border: 1.5px solid var(--brand); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.v2-item.is-active::before { content: ""; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--brand); }
+.v2-item.is-active .v2-text b { font-weight: 700; }
+.v2-item .now-dot { margin: 0 4px 0 auto; } /* pulsing dot on the playing video */
+.v2-item.is-active .v2-text small { color: var(--accent-text); }
+
+/* Status: hollow circle · check · partial ring · now dot */
+.v2-st { flex: 0 0 16px; height: 16px; display: grid; place-items: center; color: var(--text); }
+.v2-st.is-open::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--text-2); }
+.v2-st.is-done svg { width: 13px; height: 13px; }
+.v2-st.is-now .play-dot { margin: 0; opacity: 1; }
+
+/* Thumbnail: video items only */
+.v2-thumb { position: relative; flex: 0 0 56px; height: 32px; border-radius: 6px; display: grid; place-items: center; }
+.v2-thumb span { width: 20px; height: 20px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
+.v2-thumb svg { width: 9px; height: 9px; margin-left: 1px; }
+
+.v2-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.v2-text b { font-size: 12.5px; font-weight: 600; line-height: 1.3; }
+.v2-text small { font-size: 11px; color: var(--text-2); }
+.v2-text .mini-bar { margin-top: 4px; max-width: 140px; }
+
+/* "N author extras for this session" → Resources tab */
+.v2-extras-link { display: inline-flex; align-items: center; gap: 4px; margin: 6px 8px 2px; font-size: 12px; font-weight: 600; color: #2563a8; text-align: left; }
+.v2-extras-link:hover { text-decoration: underline; }
+.v2-extras-link .v2-chev svg { width: 13px; height: 13px; }

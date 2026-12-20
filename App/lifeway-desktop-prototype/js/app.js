@@ -3,6 +3,11 @@
 
   const ITEMS = window.DATA.items;
   const V2 = window.LAYOUT === 'v2'; // alternate layout: sessions pane on the left, documents beside the video on the right
+  // Test variants (test-session-list/*): opt-in flags set by the page; the base prototype sets none of these
+  const TEST = window.TEST || {};
+  const GROUPED = V2 || TEST.list === 'grouped';   // session list: Group session / On your own · Workbook (no session thumbnails)
+  const FLOAT_VIDEO = V2 || !!TEST.floatVideo;     // video floats over the main view instead of moving to the top of the pane
+  const NOW_DOT = !!TEST.nowDot;                   // dot on every list item: pulsing on the playing video, steady on the item being viewed
   const I = window.ICONS;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -625,7 +630,7 @@
     state.wbPage = pg;
     const pill = $('[data-bind="wb-pill"]'); if (pill) pill.textContent = `p. ${pg}`;
     renderToolbar(); renderPaneFoot(); refreshBookmarks();
-    if (dayChanged) { if (V2) renderPaneBody(); v2RenderStepBar(); }
+    if (dayChanged) { if (GROUPED) renderPaneBody(); v2RenderStepBar(); }
     if (state.loc) state.loc = locSnapshot();
     syncURL();
   }
@@ -793,8 +798,8 @@
 
   function renderDock() {
     const dock = $('#pane-dock'), mini = $('#mini');
-    const showDock = state.docked && state.paneOpen && !V2;
-    const showMini = state.docked && (!state.paneOpen || V2); // V2: the video always floats over the main view
+    const showDock = state.docked && state.paneOpen && !FLOAT_VIDEO;
+    const showMini = state.docked && (!state.paneOpen || FLOAT_VIDEO); // V2 + test variants: the video always floats over the main view
     dock.hidden = !showDock;
     mini.hidden = !showMini;
     if (!state.docked) { dock.innerHTML = ''; mini.innerHTML = ''; return; }
@@ -1083,7 +1088,7 @@
   const liveLabel = () => (state.playing ? 'Playing' : 'Paused');
   function rowSub(s) {
     const it = IT();
-    if (V2) return s.n === it.current && !s.done ? (s.watched > 0 || isLoaded(s) ? 'In progress' : 'Up next') : null;
+    if (GROUPED) return s.n === it.current && !s.done ? (s.watched > 0 || isLoaded(s) ? 'In progress' : 'Up next') : null;
     if (s.n === it.current && !s.done) {
       if (isLoaded(s)) return `Now playing · ${minsLeft(s)} min left`;
       if (s.watched > 0) return `In progress · ${minsLeft(s)} min left`;
@@ -1110,8 +1115,10 @@
     }[x.kind];
     const playingThis = hasVideo() && state.clip && state.clip.n === s.n && state.clip.i === i;
     const btnCls = x.kind === 'reading' ? 'w-not-compact' : 'w-wide';
-    return `<li class="ci ${isMore ? 'is-more' : ''}">
-      <button type="button" class="ci-main" data-action="${map.action}" ${map.data} aria-label="${map.btn} ${esc(x.title)}">
+    const viewing = NOW_DOT && ((playingThis && state.view === 'player') || ciViewing(s, x));
+    const clipFloating = FLOAT_VIDEO && !V2 && playingThis && state.docked && state.view !== 'player'; // floating extra → back to the main view
+    return `<li class="ci ${isMore ? 'is-more' : ''} ${viewing ? 'is-viewing' : ''}">
+      <button type="button" class="ci-main" data-action="${clipFloating ? 'dock-expand' : map.action}" ${map.data} aria-label="${clipFloating ? 'Open' : map.btn} ${esc(x.title)}${clipFloating ? ' in the main view' : ''}" ${viewing ? 'aria-current="true"' : ''}>
         ${map.tile}
         <span class="ci-text"><b>${x.title}</b><small class="w-normal">${x.sub} · ${x.meta}</small><small class="w-wide">${x.sub}</small></span>
         <span class="ci-meta w-wide">${x.meta}</span>
@@ -1125,12 +1132,32 @@
     const inProg = s.watched > 0 && s.watched < s.secs && (!s.done || isCur);
     const bar = inProg ? `<span class="mini-bar"><i ${isCur ? 'data-bind="vid-fill"' : ''} style="width:${(s.watched / s.secs) * 100}%"></i></span>` : '';
     const sub = inProg ? `<small class="accent w-not-compact" ${isCur ? 'data-bind="vid-sub"' : ''}>${fmt(s.watched)} of ${fmt(s.secs)}</small>` : `<small class="w-not-compact">${s.done ? 'Watched' : 'Not started'}</small>`;
-    return `<li class="ci ci-video ${loaded ? 'is-playing' : ''}">
-      <button type="button" class="ci-main" data-action="${loaded ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${loaded ? (state.playing ? 'Pause' : 'Resume') : 'Watch'} Session ${s.n} video">
+    // Active whenever this session's video is in the main view — including a fresh load where nothing has played yet
+    const viewing = NOW_DOT && state.view === 'player' && !state.clip && sameItem() && s.n === IT().current;
+    // Test variants: the video is floating over another item → clicking its row brings it back to the main view
+    const floatingHere = FLOAT_VIDEO && !V2 && loaded && state.docked && state.view !== 'player';
+    return `<li class="ci ci-video ${loaded ? 'is-playing' : ''} ${viewing ? 'is-viewing' : ''}">
+      <button type="button" class="ci-main" data-action="${floatingHere ? 'dock-expand' : loaded ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${floatingHere ? 'Open' : loaded ? (state.playing ? 'Pause' : 'Resume') : 'Watch'} Session ${s.n} video${floatingHere ? ' in the main view' : ''}">
         <span class="ci-tile vid">${I.playSm}</span><span class="ci-text"><b>Session video</b>${sub}${bar}</span><span class="ci-meta w-wide">${s.min} min</span>
       </button>
       ${loaded ? liveBtn() : `<button type="button" class="btn-outline sm ci-btn w-not-compact" data-action="play-session" data-n="${s.n}" tabindex="-1" aria-hidden="true">Watch</button>`}
     </li>`;
+  }
+  // Now-viewing dot (test variants): pulses on the playing video, steady on the item open in the main view
+  const nowDot = (pulse) => `<span class="play-dot now-dot ${pulse ? '' : 'is-steady'}" role="img" aria-label="${pulse ? 'Playing' : 'Viewing'}"></span>`;
+  // Is this (non-video) session item the one being viewed right now?
+  function ciViewing(s, x) {
+    if (x.kind === 'reading') return state.view === 'workbook' && wbSessionOf(state.wbPage || continuePage().page) === s.n;
+    if (x.kind === 'file') {
+      const t = state.view === 'pdf' && state.mainPdf ? state.mainPdf.title : state.pdf ? state.pdf.title : null;
+      return !!t && (t === x.title || (/^Discussion questions/.test(x.title) && t === `Discussion questions · session ${s.n}`));
+    }
+    return false;
+  }
+  // Key of the session video / extra that's loaded and playing (it may be floating while a document is viewed)
+  function playingKey() {
+    if (!state.playing || !hasVideo() || state.mediaItem !== state.item) return null;
+    return state.clip ? `extra-${state.clip.n}-${state.clip.i}` : `video-${IT().current}`;
   }
   // V2: the session whose piece is open in the main view (falls back to the current session)
   function viewingN() {
@@ -1145,17 +1172,17 @@
     const status = s.done ? `<span class="sess-status done" aria-label="Completed">${I.check}</span>`
       : `<span class="sess-status ${isCur ? 'current' : ''}" aria-label="Session ${s.n}, ${isCur ? 'current' : 'not started'}">${s.n}</span>`;
     const nItems = 1 + s.contents.length;
-    const prog = !V2 && sub && s.watched > 0 && s.watched < s.secs ? `<span class="mini-bar row-bar w-not-compact"><i data-bind="row-fill" style="width:${(s.watched / s.secs) * 100}%"></i></span>` : '';
-    const v2Count = V2 && expandable ? v2CountLabel(s) : null;
+    const prog = !GROUPED && sub && s.watched > 0 && s.watched < s.secs ? `<span class="mini-bar row-bar w-not-compact"><i data-bind="row-fill" style="width:${(s.watched / s.secs) * 100}%"></i></span>` : '';
+    const v2Count = GROUPED && expandable ? v2CountLabel(s) : null;
     const meta = sub
-      ? `<small class="accent"><span class="w-compact" ${V2 ? '' : 'data-bind="row-sub-c"'}>${V2 ? sub : s.watched > 0 && !s.done ? `${minsLeft(s)} min left` : `${s.min} min`}</span><span class="w-not-compact" data-bind="row-sub">${sub}</span></small>${prog}`
+      ? `<small class="accent"><span class="w-compact" ${GROUPED ? '' : 'data-bind="row-sub-c"'}>${GROUPED ? sub : s.watched > 0 && !s.done ? `${minsLeft(s)} min left` : `${s.min} min`}</span><span class="w-not-compact" data-bind="row-sub">${sub}</span></small>${prog}`
       : v2Count ? `<small><span class="w-compact">${s.min} min</span><span class="w-not-compact">${s.min} min · ${v2Count}</span></small>`
       : `<small><span class="w-compact">${s.min} min</span><span class="w-normal">${s.min} min${s.done && !expandable ? ' · Watched' : ''}${expandable ? ` · ${nItems} items` : ''}</span><span class="w-wide">${s.min} min${s.done ? ' · Watched' : ''}${counts(s)}</span></small>`;
     const text = `<span class="sess-text"><b>${s.title}</b><span class="sess-summary w-wide">${s.summary}</span>${s.time ? `<small class="sess-when">${s.time} · ${s.speaker}</small>` : ''}${meta}</span>`;
     const cls = `sess ${isCur ? 'is-current' : ''} ${open ? 'is-open' : ''} ${V2 && viewingN() === s.n ? 'is-viewing' : ''}`;
-    const thumb = V2 ? '' : `<span class="thumb" style="background:${s.thumb}"></span>`; // V2: thumbnails only on video items
+    const thumb = GROUPED ? '' : `<span class="thumb" style="background:${s.thumb}"></span>`; // grouped list: thumbnails only on video items
     if (!expandable) {
-      return `<li class="${cls}"><button type="button" class="sess-row" data-action="${isLoaded(s) ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${isLoaded(s) ? (state.playing ? 'Pause' : 'Resume') : 'Play'} ${esc(s.title)}">${status}${thumb}${text}${isLoaded(s) ? '<span class="play-dot" aria-hidden="true"></span>' : ''}<span class="row-play" aria-hidden="true">${isLoaded(s) && state.playing ? I.pause : I.playSm}</span></button></li>`;
+      return `<li class="${cls}"><button type="button" class="sess-row" data-action="${isLoaded(s) ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${isLoaded(s) ? (state.playing ? 'Pause' : 'Resume') : 'Play'} ${esc(s.title)}">${status}${thumb}${text}${isLoaded(s) ? `<span class="play-dot ${NOW_DOT && !state.playing ? 'is-steady' : ''}" aria-hidden="true"></span>` : ''}<span class="row-play" aria-hidden="true">${isLoaded(s) && state.playing ? I.pause : I.playSm}</span></button></li>`;
     }
     const more = s.contents.length - MORE_AFTER;
     const moreOpen = it.moreOpen && it.moreOpen.has(s.n);
@@ -1164,11 +1191,11 @@
       <div class="sess-head">
         <button type="button" class="sess-row" data-action="toggle-session" data-n="${s.n}" aria-expanded="${open}" aria-controls="sess-${s.n}-items">${status}${thumb}${text}<span class="hover-slot" aria-hidden="true"></span><span class="chev" aria-hidden="true">${I.chevron}</span></button>
         ${isLoaded(s) ? `<button type="button" class="play-dot-btn ${state.playing ? '' : 'is-paused'}" data-action="toggle-play" aria-label="${state.playing ? 'Pause' : 'Resume'} ${esc(s.title)}"><span class="play-dot"></span></button>` : ''}
-        ${V2 ? '' : !isLoaded(s) ? `<button type="button" class="hover-play" data-action="play-session" data-n="${s.n}" aria-label="Play ${esc(s.title)}">${I.playSm}</button>`
+        ${GROUPED ? '' : !isLoaded(s) ? `<button type="button" class="hover-play" data-action="play-session" data-n="${s.n}" aria-label="Play ${esc(s.title)}">${I.playSm}</button>`
           : !state.playing ? `<button type="button" class="hover-play" data-action="toggle-play" aria-label="Resume ${esc(s.title)}">${I.playSm}</button>` : ''}
       </div>
-      ${V2 ? `<div class="ci-list v2-items" id="sess-${s.n}-items" ${open ? '' : 'hidden'}>${renderV2Items(s)}</div></li>` : ''}
-      ${V2 ? '' : `<ul class="ci-list ${moreOpen ? 'show-more' : ''}" id="sess-${s.n}-items" ${open ? '' : 'hidden'}>
+      ${GROUPED ? `<div class="ci-list v2-items" id="sess-${s.n}-items" ${open ? '' : 'hidden'}>${renderV2Items(s)}</div></li>` : ''}
+      ${GROUPED ? '' : `<ul class="ci-list ${moreOpen ? 'show-more' : ''}" id="sess-${s.n}-items" ${open ? '' : 'hidden'}>
         ${videoRow(s)}${s.contents.map((x, i) => contentRow(s, x, i, i >= MORE_AFTER)).join('')}
         ${more > 0 && !moreOpen ? `<li class="ci-more w-not-wide"><button type="button" class="link-btn more-link" data-action="ci-more" data-n="${s.n}"><span class="w-compact">+${more} more</span><span class="w-normal">+${more} more · ${hidden.map((x) => x.title).join(', ')}</span></button></li>` : ''}
       </ul></li>`}`;
@@ -1967,7 +1994,7 @@
       scrollWbTo(page, true);
       const pill = $('[data-bind="wb-pill"]'); if (pill) pill.textContent = `p. ${page}`;
       renderToolbar(); renderPaneFoot(); refreshBookmarks();
-      if (V2) renderPaneBody();
+      if (GROUPED || NOW_DOT) renderPaneBody(); // keep the active row in step with the day
       v2RenderStepBar();
       syncURL();
       return;
@@ -2429,6 +2456,11 @@
     const v = state.view;
     if (v === 'player') return state.clip ? `extra-${state.clip.n}-${state.clip.i}` : `video-${IT().current}`;
     if (v === 'pdf' && state.mainPdf && state.mainPdf.key) return state.mainPdf.key;
+    if (v === 'pdf' && state.mainPdf && GROUPED && !V2) { // opened some other way (e.g. "Open in main view"): match it to a session piece by title
+      let key = null;
+      (IT().sessions || []).forEach((ss) => ss.contents.forEach((x, i) => { if (!key && x.kind === 'file' && (x.title === state.mainPdf.title || (/^Discussion questions/.test(x.title) && state.mainPdf.title === `Discussion questions · session ${ss.n}`))) key = `file-${ss.n}-${i}`; }));
+      if (key) return key;
+    }
     if (v === 'workbook') { const p = state.wbPage || continuePage().page; return `day-${wbSessionOf(p)}-${wbDayOf(p)}`; }
     return null;
   }
@@ -2440,10 +2472,14 @@
   function v2Item(o) {
     // o: { key, kind, n, d, i, page, st, title, sub, thumb, bar }
     const active = v2ActiveKey() === o.key;
+    // Test variants: status (check / circle / ring) stays as is; the active row gets a left bar (CSS) and the playing video a pulsing dot on the right
+    const pulsing = NOW_DOT && playingKey() === o.key;
+    const dot = NOW_DOT ? o.st : active ? '<span class="v2-st is-now"><span class="play-dot"></span></span>' : o.st;
     return `<button type="button" class="v2-item ${active ? 'is-active' : ''}" data-action="v2-open" data-kind="${o.kind}" data-n="${o.n}" ${o.i != null ? `data-i="${o.i}"` : ''} ${o.page ? `data-page="${o.page}"` : ''} aria-current="${active}">
-      ${active ? '<span class="v2-st is-now"><span class="play-dot"></span></span>' : o.st}
+      ${dot}
       ${o.thumb ? `<span class="v2-thumb w-not-compact" style="background:${o.thumb}"><span>${I.playSm}</span></span>` : ''}
       <span class="v2-text"><b>${esc(o.title)}</b>${o.sub ? `<small>${o.sub}</small>` : ''}${o.bar != null ? `<span class="mini-bar"><i style="width:${o.bar * 100}%"></i></span>` : ''}</span>
+      ${pulsing ? nowDot(true) : ''}
     </button>`;
   }
   /* --- V2: what's in each session, in order (also drives the completion / continue bar) --- */
@@ -3073,6 +3109,7 @@
   if (wantDocked && !isBook() && (state.view === 'workbook' || state.view === 'detail')) { state.docked = true; }
   ensureTab();
   if (V2) { Object.values(ITEMS).forEach((it) => { if (it.expanded && it.current) it.expanded.add(it.current); }); params.delete('pdf'); }
+  else if (GROUPED || TEST.openCurrent) Object.values(ITEMS).forEach((it) => { if (it.expanded && it.current && it.sessions[it.current - 1].contents.length) it.expanded.add(it.current); }); // open on the current session
   renderNav();
   buildChrome();
   renderMain();

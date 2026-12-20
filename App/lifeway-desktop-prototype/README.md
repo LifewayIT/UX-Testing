@@ -25,6 +25,18 @@ js/app.js         state, rendering, simulated player, right pane
 setup/index.html  researcher starting-state links + link builder
 ```
 
+## Session list test variants
+Copies of the base prototype for testing. They share `js/` and `css/` with the base and turn features on with `window.TEST` flags (the base sets none, so it's unchanged). Same URL parameters work.
+
+```
+test-session-list/shared.css     no size switcher + now-viewing dot styles (both versions)
+test-session-list/v1/index.html  base session list + overlay video + no size switcher + now-viewing dot
+test-session-list/v2/index.html  grouped session list (Group session / On your own · Workbook) + the same shared updates
+test-session-list/v2/list.css    grouped list styles
+```
+
+Flags: `list: 'grouped'` · `floatVideo: true` (video floats over the page instead of moving to the top of the pane) · `nowDot: true` (pulsing on the playing video, steady on the item being viewed).
+
 ## URL parameters
 `item` (study|event|ebook) · `view` (detail|player|workbook|reader) · `pane` (open|closed) · `tab` (sessions|contents|notebook|resources) ·
 `width` (compact|medium|wide, `normal` = medium, or an exact px value 280–720) · `session` (1–8 study, 1–11 event) · optional `t` (mm:ss watched) · optional `page` (eBook or workbook page) · `playing=1` · `docked=1` · `theater=1` · `pdf` (leader-guide, viewer-guide, devotional, memory-verse-cards, discussion-slides)
