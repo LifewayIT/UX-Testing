@@ -81,7 +81,7 @@
 
   const state = {
     item: pick('item', Object.keys(ITEMS), 'study'),
-    view: pick('view', ['detail', 'player', 'workbook', 'reader', 'home', 'books', 'studies', 'events'], 'detail'),
+    view: pick('view', ['detail', 'player', 'workbook', 'reader', 'home', 'books', 'studies', 'events'].concat(window.TEST && params.get('doc') ? ['pdf'] : []), 'detail'),
     lib: { filter: 'all', sort: 'recent', hide: { books: true, studies: true } }, // store suggestions start hidden // All items / Books pages
     paneOpen: pick('pane', ['open', 'closed'], 'open') === 'open',
     tab: Object.keys(TABS).includes(tabParam) ? tabParam : 'sessions',
@@ -206,6 +206,18 @@
     else {
       p.set('session', IT().current);
       if (state.view === 'workbook' && state.wbPage) p.set('page', state.wbPage);
+      if (window.TEST) { // test variants: the link carries the real progress, so a copied link reopens exactly where you were
+        const it = IT();
+        p.set('prog', it.sessions.map((s) => (s.done ? 'd' : String(Math.floor(s.watched)))).join('_'));
+        p.set('ck', [...v2DoneSet(it)].filter((k) => !it.sessions[+k.split('-')[1] - 1].done).join('_'));
+        p.set('open', [...it.expanded].join('_'));
+        // The document open in the main view (a session's PDF), so the link reopens on it rather than the detail page
+        if (state.view === 'pdf' && state.mainPdf) {
+          let key = state.mainPdf.key || null;
+          if (!key) it.sessions.forEach((ss) => ss.contents.forEach((x, i) => { if (!key && x.kind === 'file' && x.title === state.mainPdf.title) key = `file-${ss.n}-${i}`; }));
+          if (key) p.set('doc', key);
+        }
+      }
     }
     if (state.playing) p.set('playing', '1');
     if (state.docked) p.set('docked', '1');
@@ -2366,6 +2378,7 @@
         li.classList.toggle('is-open', open);
         el.setAttribute('aria-expanded', String(open));
         $('.ci-list', li).hidden = !open;
+        syncURL(); // keep the link's open sessions current
         return;
       }
       case 'open-workbook': return openWorkbook(parseInt(el.dataset.page, 10));
@@ -3156,10 +3169,37 @@
   const wantPlaying = params.get('playing') === '1';
   const wantDocked = params.get('docked') === '1';
   if (!isBook() && (wantPlaying || wantDocked)) state.mediaItem = state.item;
-  if (wantDocked && !isBook() && (state.view === 'workbook' || state.view === 'detail')) { state.docked = true; }
+  // Shared links (test variants): reopen the session PDF that was in the main view
+  if (state.view === 'pdf') {
+    const m = /^file-(\d+)-(\d+)$/.exec(params.get('doc') || ''), it = IT();
+    const s = m && !isBook() && it.sessions[+m[1] - 1], x = s && s.contents[+m[2]];
+    if (x && x.kind === 'file') {
+      state.mainPdf = { id: null, key: GROUPED ? `file-${s.n}-${m[2]}` : undefined, title: x.title, sub: `${it.title} · Session ${s.n}`, pages: x.pages || 1, zoom: 100, page: 1 };
+      state.mainPdfBack = { view: 'detail' };
+    } else state.view = 'detail';
+  }
+  if (wantDocked && !isBook() && (state.view === 'workbook' || state.view === 'detail' || state.view === 'pdf')) { state.docked = true; }
   ensureTab();
   if (V2) { Object.values(ITEMS).forEach((it) => { if (it.expanded && it.current) it.expanded.add(it.current); }); params.delete('pdf'); }
   else if (GROUPED || TEST.openCurrent) Object.values(ITEMS).forEach((it) => { if (it.expanded && it.current && it.sessions[it.current - 1].contents.length) it.expanded.add(it.current); }); // open on the current session
+  // Shared links (test variants): restore exact progress — which sessions are done, how far each video got,
+  // which items are checked off and which sessions are open — instead of assuming everything before `session` is done
+  if (!isBook() && params.get('prog') != null) {
+    const it = IT();
+    params.get('prog').split('_').forEach((v, i) => {
+      const s = it.sessions[i];
+      if (!s) return;
+      if (v === 'd') { s.done = true; s.watched = s.secs; }
+      else { s.done = false; s.watched = Math.max(0, Math.min(s.secs - 1, parseInt(v, 10) || 0)); }
+    });
+    const set = new Set();
+    it.sessions.forEach((s) => { if (s.done) v2Pieces(s, it).steps.forEach((st) => set.add(st.key)); });
+    (params.get('ck') || '').split('_').filter(Boolean).forEach((k) => set.add(k));
+    it.v2Done = set;
+    if (params.get('open') != null) {
+      it.expanded = new Set(params.get('open').split('_').map(Number).filter((n) => it.sessions[n - 1] && it.sessions[n - 1].contents.length));
+    }
+  }
   renderNav();
   buildChrome();
   renderMain();
