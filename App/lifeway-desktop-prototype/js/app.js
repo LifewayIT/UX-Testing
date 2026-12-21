@@ -35,7 +35,7 @@
     resources: { label: 'Resources', icon: 'resources' }
   };
   const NAV = [
-    { id: 'all', label: 'All items', icon: 'grid', view: 'home' },
+    { id: 'all', label: 'Home', icon: 'home', view: 'home' },
     { id: 'studies', label: 'Studies', icon: 'studies', view: 'studies' },
     { id: 'books', label: 'Books', icon: 'books', view: 'books' },
     { id: 'plans', label: 'Plans', icon: 'plans' },
@@ -684,7 +684,7 @@
   }
 
   /* ---------- Main-view history (breadcrumb back arrow) ---------- */
-  const LIB_LABEL = { home: 'My Library', books: 'Books', studies: 'Bible Studies', events: 'Events' };
+  const LIB_LABEL = { home: 'Home', books: 'Books', studies: 'Bible Studies', events: 'Events' };
   const homeOf = () => (state.item === 'ebook' ? 'books' : state.item === 'study' ? 'studies' : state.item === 'event' ? 'events' : 'home'); // category page for the current item
   function locSnapshot() {
     const it = IT(), v = state.view, s = { item: state.item, view: v };
@@ -2798,11 +2798,13 @@
       const last = state.history[state.history.length - 1];
       const lib = isLib();
       bar.innerHTML = `${last && !lib ? `<button type="button" class="back-chip" data-action="nav-back" aria-label="Back to ${esc(locLabel(last))}">${I.back}<span>${esc(locLabel(last))}</span></button><span class="crumb-divider"></span>` : ''}<nav class="crumbs" aria-label="Breadcrumb">
-        ${state.view === 'home' ? '<span class="crumb-current" aria-current="page">My Library</span>' : '<button type="button" class="crumb-link" data-action="library">My Library</button>'}
+        ${state.view === 'home' ? `<span class="crumb-current crumb-home" aria-current="page" aria-label="Home">${I.home}</span>` : `<button type="button" class="crumb-link crumb-home" data-action="library" aria-label="Home" data-tip="Home" data-tip-pos="bottom-start">${I.home}</button>`}
         ${state.view === 'home' ? '' : '<span class="crumb-sep">/</span>'}
         ${state.view === 'books' ? '<span class="crumb-current" aria-current="page">Books</span>' : lib ? '' : `${IT().kind === 'ebook' ? '<button type="button" class="crumb-link" data-action="lib-go" data-view="books">Books</button>' : (IT().id === 'event' ? '<button type="button" class="crumb-link" data-action="lib-go" data-view="events">Events</button>' : '<button type="button" class="crumb-link" data-action="lib-go" data-view="studies">Bible Studies</button>')}<span class="crumb-sep">/</span>`}
         ${lib ? '' : state.view === 'detail' || isBook() ? `<span class="crumb-current" aria-current="page">${IT().title}</span>` : `<button type="button" class="crumb-link" data-action="back-detail">${IT().title}</button>`}
-      </nav>`;
+      </nav>
+      <span class="spacer"></span>
+      <button class="user" type="button" aria-label="Account: John"><span class="avatar">J</span><span>John</span></button>`;
     }
     // Documents beside the video only make sense while the video is the main item
     if (state.view !== 'player' && state.docPdf) { state.docPdf = null; state.docLeftWas = null; renderDocPane(); }
@@ -2886,7 +2888,7 @@
     ];
   }
   const LIB_CATS = [
-    { id: 'all', view: 'home', label: 'All items', icon: 'grid' },
+    { id: 'all', view: 'home', label: 'Home', icon: 'home' },
     { id: 'studies', view: 'studies', label: 'Bible Studies', icon: 'studies' },
     { id: 'books', view: 'books', label: 'Books', icon: 'books' },
     { id: 'events', view: 'events', label: 'Events', icon: 'events' },

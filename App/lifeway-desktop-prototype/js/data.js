@@ -274,6 +274,7 @@ window.ICONS = (function () {
     panelClose: s('<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M15 3v18M8 9l3 3-3 3"/>'),
     panelOpen: s('<rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M15 3v18M10 9l-3 3 3 3"/>'),
     sessions: s('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>'),
+    home: s('<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/>'),
     share: s('<path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>'),
     notebook: s('<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l2 2M12 20h8"/>'),
     resources: s('<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/>'),
