@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>
+(function (m, a, z, e) {
+  var s, t, u, v;
+  try {
+    t = m.sessionStorage.getItem('maze-us');
+  } catch (err) {}
+
+  if (!t) {
+    t = new Date().getTime();
+    try {
+      m.sessionStorage.setItem('maze-us', t);
+    } catch (err) {}
+  }
+
+  u = document.currentScript || (function () {
+    var w = document.getElementsByTagName('script');
+    return w[w.length - 1];
+  })();
+  v = u && u.nonce;
+
+  s = a.createElement('script');
+  s.src = z + '?apiKey=' + e;
+  s.async = true;
+  if (v) s.setAttribute('nonce', v);
+  a.getElementsByTagName('head')[0].appendChild(s);
+  m.mazeUniversalSnippetApiKey = e;
+})(window, document, 'https://snippet.maze.co/maze-universal-loader.js', '20482ede-03ad-4d6c-9525-177cdac12f4c');
+</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Lifeway UX Testing</title>
+  <style>
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #414042; background: #fff; margin: 0; padding: 48px 24px; }
+    main { max-width: 640px; margin: 0 auto; }
+    h1 { font-size: 26px; margin: 0 0 6px; }
+    p { color: #808080; margin: 0 0 28px; }
+    ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    a { display: block; padding: 14px 16px; border: 1px solid #dcdcdc; border-radius: 10px; color: inherit; text-decoration: none; font-weight: 600; }
+    a:hover { background: #f7f7f7; }
+    small { display: block; font-weight: 400; color: #808080; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Lifeway UX Testing</h1>
+  </main>
+</body>
+</html>
