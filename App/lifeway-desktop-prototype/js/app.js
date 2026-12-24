@@ -246,6 +246,9 @@
   /* ---------- App nav ---------- */
   function renderNav() {
     if (!$('#appnav-list')) return;
+    // The logo goes to the Home tab (All items): swap the static badge for a real button once
+    const logo = $('.appnav div.logo');
+    if (logo) logo.outerHTML = `<button type="button" class="logo logo-btn" data-action="library" aria-label="Home" data-tip="Home" data-tip-pos="right">${logo.innerHTML}</button>`;
     $('#appnav-list').innerHTML = NAV.map((n) => {
       const lib = ['home', 'books', 'studies', 'events'].includes(state.view);
       const active = lib ? n.view === state.view : n.item === state.item || (n.id === 'books' && state.item === 'ebook') || (n.id === 'studies' && state.item === 'study') || (n.id === 'events' && state.item === 'event');

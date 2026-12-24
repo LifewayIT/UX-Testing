@@ -58,6 +58,11 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
   background: #2b2b2c; color: #fff; font-weight: 700; font-size: 16px;
   display: grid; place-items: center;
 }
+/* Logo is a button to the Home tab (All items) */
+.logo-btn { cursor: pointer; border: 0; padding: 0; font-family: inherit; transition: transform 120ms ease, box-shadow 120ms ease; }
+.logo-btn:hover { box-shadow: 0 0 0 3px var(--brand-tint-strong); }
+.logo-btn:active { transform: scale(.96); }
+.logo-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .appnav ul { display: flex; flex-direction: column; gap: 4px; }
 .nav-item {
   width: 60px; padding: 8px 0 6px; border-radius: 10px;
