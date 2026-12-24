@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>
+(function (m, a, z, e) {
+  var s, t, u, v;
+  try {
+    t = m.sessionStorage.getItem('maze-us');
+  } catch (err) {}
+
+  if (!t) {
+    t = new Date().getTime();
+    try {
+      m.sessionStorage.setItem('maze-us', t);
+    } catch (err) {}
+  }
+
+  u = document.currentScript || (function () {
+    var w = document.getElementsByTagName('script');
+    return w[w.length - 1];
+  })();
+  v = u && u.nonce;
+
+  s = a.createElement('script');
+  s.src = z + '?apiKey=' + e;
+  s.async = true;
+  if (v) s.setAttribute('nonce', v);
+  a.getElementsByTagName('head')[0].appendChild(s);
+  m.mazeUniversalSnippetApiKey = e;
+})(window, document, 'https://snippet.maze.co/maze-universal-loader.js', '20482ede-03ad-4d6c-9525-177cdac12f4c');
+</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lifeway Desktop · Prototype (Pane side test · Left)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/app.css">
+  <link rel="stylesheet" href="../../v2/v2.css">
+  <link rel="stylesheet" href="../pane-test.css">
+  <link rel="stylesheet" href="left.css">
+  <!-- Pane side test · LEFT: the v2/ folder layout (sessions pane on the left, breadcrumb bar across the top,
+       documents opened from the video open beside it, v2 study detail page) with Version 3's tool pane
+       (numbered completed sessions, compact grouped list, workbook row in Resources, now-viewing states).
+       Bottom Next / Mark complete bar hidden, same as ../right/. -->
+  <script>window.LAYOUT = 'v2';</script>
+  <script>window.TEST = { list: 'grouped', floatVideo: true, nowDot: true, variant: 'pane-test', noStepbar: true, paneLeft: true, dqSide: true };</script>
+</head>
+<body>
+  <div class="app v2">
+    <header class="v2-crumbs" id="v2-crumbs"></header>
+
+    <div class="workspace">
+      <div id="strip" class="strip"></div>
+      <aside id="pane" class="pane" aria-label="Study panel">
+        <div class="pane-inner">
+          <header class="pane-head">
+            <div class="pane-head-left" id="pane-head-left"><h2 id="pane-title">Sessions</h2></div>
+            <div class="pane-tools" id="pane-tools"></div>
+            <div class="sizes" role="group" aria-label="Panel size" id="pane-sizes"></div>
+          </header>
+          <div class="pane-dock" id="pane-dock" hidden></div>
+          <div class="pane-body" id="pane-body" role="tabpanel" aria-labelledby="pane-title"></div>
+          <div class="pane-foot" id="pane-foot" hidden></div>
+        </div>
+      </aside>
+      <div id="pane-divider" class="pane-divider" role="separator" aria-orientation="vertical" aria-label="Resize panel" tabindex="0" title="Drag to resize. Double-click to reset." aria-controls="pane"></div>
+      <main id="main" class="main" tabindex="-1"></main>
+      <aside id="docpane" class="docpane" aria-label="Document" hidden></aside>
+      <div id="mini" class="mini" hidden></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="modal-root"></div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/app.js"></script>
+</body>
+</html>

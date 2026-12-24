@@ -1,0 +1,19 @@
+/* =====================================================================
+   Pane side test · LEFT — the v2/ folder layout (left pane, breadcrumb bar,
+   documents beside the video, study detail page), with the same tool pane
+   as right/ (Version 3). Load order: app.css → ../../v2/v2.css → ../pane-test.css → this.
+   Only overrides v2.css where it would make the pane itself look different from right/.
+   ===================================================================== */
+
+/* Active session group: same soft tint + outline as right/ (v2.css makes it white) */
+.app.v2 .sess.is-current,
+.app.v2 .sess.is-viewing { background: #fffaf0; border-color: #f9e3b4; }
+.app.v2 .sess.is-current .sess-row { background: transparent; }
+.app.v2 .sess.is-current .done-badge { box-shadow: 0 0 0 1.5px #fffaf0; }
+
+/* Overlay mode (narrow room while a document is open on the right): the pane floats over the main view.
+   v2.css only takes the pane out of the layout while it's open, so on close it dropped back into the
+   layout for its closing animation and shoved the main view over. Keep it floating the whole time
+   (opening, open, closing) so the main view never moves; the shadow only shows while it's open. */
+.app.v2.pane-overlay .pane { position: absolute; left: var(--strip-w, 56px); top: 0; bottom: 0; z-index: 40; }
+.app.v2.pane-overlay .pane:not(.is-open) { box-shadow: none; border-right-color: transparent; }

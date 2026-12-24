@@ -7,7 +7,12 @@
   const TEST = window.TEST || {};
   const GROUPED = V2 || TEST.list === 'grouped';   // session list: Group session / On your own · Workbook (no session thumbnails)
   const FLOAT_VIDEO = V2 || !!TEST.floatVideo;     // video floats over the main view instead of moving to the top of the pane
-  const NOW_DOT = !!TEST.nowDot;                   // dot on every list item: pulsing on the playing video, steady on the item being viewed
+  const V3 = TEST.variant === 'v3' || TEST.variant === 'pane-test'; // test-session-list/v3 (+ test-pane-side, built on it)
+  const PANE_LEFT = V2 || !!TEST.paneLeft;          // tool pane + icon strip on the left of the main view
+  const NO_STEPBAR = !!TEST.noStepbar;              // hide the bottom "Mark complete / Next" bar
+  const DQ_SIDE = !!TEST.dqSide;                    // Discussion questions always open in a side pane, never the main view
+  const isDQ = (t) => /^Discussion questions/.test(t || '');
+  const NOW_DOT = !!TEST.nowDot;                  // dot on every list item: pulsing on the playing video, steady on the item being viewed
   const I = window.ICONS;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -963,7 +968,7 @@
     $('#pane-sizes').innerHTML = Object.entries(RANGES).map(([k, r], i, arr) => `
       <button type="button" class="size-btn" data-action="pane-width" data-range="${k}" aria-label="${r.label} (${r.def}px)" data-tip="${r.label}" data-tip-pos="${i === arr.length - 1 ? 'bottom-end' : 'bottom'}">${I[r.icon]}</button>`).join('');
     $('#strip').innerHTML = `
-      <button type="button" class="strip-toggle" id="pane-toggle" data-action="pane-toggle" aria-controls="pane" data-tip-pos="${V2 ? 'right' : 'left'}"></button>
+      <button type="button" class="strip-toggle" id="pane-toggle" data-action="pane-toggle" aria-controls="pane" data-tip-pos="${PANE_LEFT ? 'right' : 'left'}"></button>
       <button type="button" class="strip-ring" id="strip-ring" data-action="pane-tab" data-tab="sessions" aria-controls="pane">
         <span class="ring-wrap">
           <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
@@ -1095,7 +1100,7 @@
       d.setPointerCapture(e.pointerId);
       const startX = e.clientX, startW = state.paneW;
       document.body.classList.add('is-resizing');
-      const move = (ev) => setPaneW(startW + (V2 ? ev.clientX - startX : startX - ev.clientX), false);
+      const move = (ev) => setPaneW(startW + (PANE_LEFT ? ev.clientX - startX : startX - ev.clientX), false);
       const up = () => {
         document.body.classList.remove('is-resizing');
         d.removeEventListener('pointermove', move);
@@ -1108,8 +1113,9 @@
     d.addEventListener('dblclick', () => { setPaneW(RANGES[rangeOf(state.paneW)].def, true); syncURL(); });
     d.addEventListener('keydown', (e) => {
       const step = e.shiftKey ? 40 : 16;
-      if (e.key === 'ArrowLeft') { e.preventDefault(); setPaneW(state.paneW + step, true); syncURL(); }
-      if (e.key === 'ArrowRight') { e.preventDefault(); setPaneW(state.paneW - step, true); syncURL(); }
+      const grow = PANE_LEFT ? 'ArrowRight' : 'ArrowLeft', shrink = PANE_LEFT ? 'ArrowLeft' : 'ArrowRight'; // the divider moves the way the arrow points
+      if (e.key === grow) { e.preventDefault(); setPaneW(state.paneW + step, true); syncURL(); }
+      if (e.key === shrink) { e.preventDefault(); setPaneW(state.paneW - step, true); syncURL(); }
       if (e.key === 'Enter') { setPaneW(RANGES[rangeOf(state.paneW)].def, true); syncURL(); }
     });
   })();
@@ -1209,7 +1215,8 @@
   function sessionRow(s) {
     const it = IT(), isCur = s.n === it.current, expandable = s.contents.length > 0;
     const open = expandable && it.expanded.has(s.n), sub = rowSub(s);
-    const status = s.done ? `<span class="sess-status done" aria-label="Completed">${I.check}</span>`
+    const status = s.done && V3 ? `<span class="sess-status done has-num" aria-label="Session ${s.n}, completed">${s.n}<span class="done-badge" aria-hidden="true">${I.check}</span></span>` // V3: completed sessions keep their number
+      : s.done ? `<span class="sess-status done" aria-label="Completed">${I.check}</span>`
       : `<span class="sess-status ${isCur ? 'current' : ''}" aria-label="Session ${s.n}, ${isCur ? 'current' : 'not started'}">${s.n}</span>`;
     const nItems = 1 + s.contents.length;
     const prog = !GROUPED && sub && s.watched > 0 && s.watched < s.secs ? `<span class="mini-bar row-bar w-not-compact"><i data-bind="row-fill" style="width:${(s.watched / s.secs) * 100}%"></i></span>` : '';
@@ -1221,7 +1228,7 @@
     const text = `<span class="sess-text"><b>${s.title}</b><span class="sess-summary w-wide">${s.summary}</span>${s.time ? `<small class="sess-when">${s.time} · ${s.speaker}</small>` : ''}${meta}</span>`;
     const cls = `sess ${isCur ? 'is-current' : ''} ${open ? 'is-open' : ''} ${V2 && viewingN() === s.n ? 'is-viewing' : ''}`;
     // Grouped list: thumbnails only on video items — a session that is just a video (e.g. the Introduction) is one
-    const videoOnlyThumb = GROUPED && !V2 && !expandable ? `<span class="v2-thumb sess-vthumb w-not-compact" style="background:${s.thumb}"><span>${I.playSm}</span></span>` : '';
+    const videoOnlyThumb = GROUPED && (!V2 || V3) && !expandable ? `<span class="v2-thumb sess-vthumb w-not-compact" style="background:${s.thumb}"><span>${I.playSm}</span></span>` : '';
     const thumb = GROUPED ? videoOnlyThumb : `<span class="thumb" style="background:${s.thumb}"></span>`;
     if (!expandable) {
       return `<li class="${cls}"><button type="button" class="sess-row" data-action="${isLoaded(s) ? 'toggle-play' : 'play-session'}" data-n="${s.n}" aria-label="${isLoaded(s) ? (state.playing ? 'Pause' : 'Resume') : 'Play'} ${esc(s.title)}">${status}${thumb}${text}${isLoaded(s) ? `<span class="play-dot ${NOW_DOT && !state.playing ? 'is-steady' : ''}" aria-hidden="true"></span>` : ''}<span class="row-play" aria-hidden="true">${isLoaded(s) && state.playing ? I.pause : I.playSm}</span></button></li>`;
@@ -1471,6 +1478,14 @@
     } else {
       // Same items as the session's dropdown in the Sessions tab (minus the video and the workbook, shown above)
       rows = c.contents.map((x, i) => (x.kind === 'reading' ? '' : rrow(x.kind === 'extra' ? { kind: 'video', title: x.title, meta: `Video · ${x.meta}` } : { kind: 'pdf', title: x.title, meta: x.sub }, { data: { src: 'session', n: c.n, i } }))).join('');
+    }
+    if (V3) { // V3: the workbook is a plain row with the same weight as the session's other files (no big card or Continue button)
+      const wb = `<li class="rrow rrow-wb"><button type="button" class="r-main" data-action="open-workbook" data-page="${cp.page}" aria-label="Open ${esc(it.book.title)} at page ${cp.page}"><span class="r-tile doc">${I.book}</span><span class="r-text"><b>Workbook</b><small>Day ${cp.day} of 5 · p. ${cp.page}</small></span></button><span class="r-act r-act-chev" aria-hidden="true">${I.chevRight}</span></li>`;
+      return `<section class="res-card">
+      <div class="overline accent-text">${fresh ? 'Start here' : 'This session'}</div>
+      <h3>Session ${c.n} · ${c.title}</h3>
+      <ul class="r-list res-card-list">${fresh ? rows + wb : wb + rows}</ul>
+    </section>`;
     }
     return `<section class="res-card">
       <div class="overline accent-text">${fresh ? 'Start here' : 'This session'}</div>
@@ -2011,6 +2026,7 @@
     if (!silent) { $('#pane').classList.remove('no-anim'); renderPaneBody(); updateChrome(); syncURL(); }
   }
   function openPdf(doc, context) {
+    if (V2 && DQ_SIDE && isDQ(doc.title)) return v2DocSide(doc, context); // left-pane layout: the right-hand document pane
     if (V2) return v2OpenDoc(doc, context);
     if (state.theater) { state.theater = false; state.overlay.open = false; if (document.fullscreenElement) document.exitFullscreen(); renderMain(); }
     if (!state.pdfPrev) state.pdfPrev = { tab: state.tab, w: state.paneW };
@@ -2115,6 +2131,7 @@
     if (s.kind === 'workbook') return openWorkbook(s.page, e.id);
     if (s.kind === 'ebook') return openReader(s.page, e.id);
     if (s.kind === 'pdf') {
+      if (DQ_SIDE && isDQ(s.title)) return openPdf({ id: s.id, title: s.title, pages: s.pages || 1 }, s.sub); // side pane
       if (state.pdf) closePdf(true);
       const back = state.view === 'pdf' ? state.mainPdfBack : { view: state.view, wbPage: state.wbPage || continuePage().page };
       if (state.view === 'player') leavePlayerForBook();
@@ -2187,7 +2204,8 @@
     const el = e.target.closest('[data-action]');
     state.openFrom = e.target.closest('#pane') ? 'pane' : e.target.closest('#main') ? 'main' : e.target.closest('#docpane') ? 'doc' : null;
     // V2 overlay pane: clicking outside it closes it (the click still does its job)
-    if (V2 && state.paneOpen && $('.app').classList.contains('pane-overlay') && !e.target.closest('#pane, #strip, #pane-divider, #tip-layer, .toast')) setPaneOpen(false);
+    // (pane side test: clicks in the right-hand document pane — e.g. closing it — leave the left pane alone)
+    if (V2 && state.paneOpen && $('.app').classList.contains('pane-overlay') && !e.target.closest(`#pane, #strip, #pane-divider, #tip-layer, .toast${TEST.variant === 'pane-test' ? ', #docpane' : ''}`)) setPaneOpen(false);
     if (!e.target.closest('.nb-menu') && !(el && /^nb-(menu|viewmenu)$/.test(el.dataset.action))) {
       if (closeMenus() && (!el || el.dataset.action === 'noop')) return;
     }
@@ -2528,7 +2546,7 @@
   };
   function v2Item(o) {
     // o: { key, kind, n, d, i, page, st, title, sub, thumb, bar }
-    const active = v2ActiveKey() === o.key;
+    const active = v2ActiveKey() === o.key || !!o.side;
     // Test variants: status (check / circle / ring) stays as is; the active row gets a left bar (CSS) and the playing video a pulsing dot on the right
     const pulsing = NOW_DOT && playingKey() === o.key;
     const dot = NOW_DOT ? o.st : active ? '<span class="v2-st is-now"><span class="play-dot"></span></span>' : o.st;
@@ -2626,7 +2644,7 @@
   function v2RenderStepBar() {
     const main = $('#main');
     let bar = $('#v2-stepbar');
-    const ctx = state.view === 'detail' ? null : v2StepContext();
+    const ctx = state.view === 'detail' || NO_STEPBAR ? null : v2StepContext();
     main.classList.toggle('has-stepbar', !!ctx);
     if (!ctx) { if (bar) bar.remove(); return; }
     const done = v2IsDone(ctx.key);
@@ -2654,7 +2672,8 @@
       sub: inProg ? `${fmt(s.watched)} of ${fmt(s.secs)}` : s.done ? `${s.min} min · Watched` : `${s.min} min`,
       bar: inProg ? s.watched / s.secs : null,
       st: doneSt(`video-${s.n}`, inProg ? v2St.part(s.watched / s.secs, live) : v2St.open()) });
-    if (p.vg >= 0) html += v2Item({ key: `file-${s.n}-${p.vg}`, kind: 'file', n: s.n, i: p.vg, title: 'Discussion questions', sub: `For group time · ${s.contents[p.vg].pages || 2} pages`, st: doneSt(`file-${s.n}-${p.vg}`, v2St.open()) });
+    const sideDoc = DQ_SIDE ? (V2 ? state.docPdf : state.pdf) : null; // dqSide: the Discussion questions open in a side pane count as active
+    if (p.vg >= 0) html += v2Item({ key: `file-${s.n}-${p.vg}`, kind: 'file', n: s.n, i: p.vg, title: 'Discussion questions', side: !!sideDoc && sideDoc.title === s.contents[p.vg].title, sub: `For group time · ${s.contents[p.vg].pages || 2} pages`, st: doneSt(`file-${s.n}-${p.vg}`, v2St.open()) });
     p.others.forEach(({ x, i }) => {
       const key = `${x.kind === 'extra' ? 'extra' : 'file'}-${s.n}-${i}`;
       html += v2Item({ key, kind: x.kind, n: s.n, i, title: x.title, sub: `${x.sub} · ${x.meta}`, thumb: x.kind === 'extra' ? s.thumb : null, st: doneSt(key, v2St.open()) });
@@ -2684,6 +2703,7 @@
     if (d.kind === 'day') return openWorkbook(+d.page);
     const x = it.sessions[n - 1].contents[+d.i];
     if (d.kind === 'extra') return playClip(x, n, +d.i, `Session ${n} extra`);
+    if (DQ_SIDE && isDQ(x.title)) return openPdf(x, `${it.title} · Session ${n}`); // side pane, not the main view
     // file → main view (if it's already open beside the video, it moves here rather than showing twice)
     if (state.view === 'player') leavePlayerForBook();
     state.docPdf = null; state.docLeftWas = null; renderDocPane();
@@ -2778,6 +2798,18 @@
     state.docLeftWas = null;
     renderDocPane();
     updateChrome();
+    if (DQ_SIDE) renderPaneBody(); // clear the Discussion questions row's open state
+    syncURL();
+  }
+  // dqSide (left-pane layout): Discussion questions open in the right-hand document pane from anywhere,
+  // beside whatever is in the main view; the left pane stays as it is
+  function v2DocSide(doc, context) {
+    if (!(state.docPdf && state.docPdf.title === doc.title)) {
+      state.docPdf = { id: doc.id || null, title: doc.title, sub: context, pages: doc.pages || 1, zoom: 100, page: 1 };
+    }
+    renderDocPane();
+    updateChrome();
+    renderPaneBody();
     syncURL();
   }
   function v2DocToMain() {
@@ -2807,7 +2839,8 @@
       <button class="user" type="button" aria-label="Account: John"><span class="avatar">J</span><span>John</span></button>`;
     }
     // Documents beside the video only make sense while the video is the main item
-    if (state.view !== 'player' && state.docPdf) { state.docPdf = null; state.docLeftWas = null; renderDocPane(); }
+    // (Discussion questions opened to the side stay open while you move around: dqSide)
+    if (state.view !== 'player' && state.docPdf && !(DQ_SIDE && isDQ(state.docPdf.title))) { state.docPdf = null; state.docLeftWas = null; renderDocPane(); }
   }
 
   /* ---------- Tooltips: one floating layer above everything (never clipped by the pane) ---------- */
