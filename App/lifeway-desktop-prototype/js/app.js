@@ -224,6 +224,11 @@
         }
       }
     }
+    // Where you came into this item from (Home, Bible Studies, …), so a shared link's back button goes there
+    if (!isLib()) {
+      const fromLib = [...state.history].reverse().find((e) => LIB_LABEL[e.view]);
+      if (fromLib) p.set('from', fromLib.view);
+    }
     if (state.playing) p.set('playing', '1');
     if (state.docked) p.set('docked', '1');
     if (state.theater && state.view === 'player') p.set('theater', '1');
@@ -3218,6 +3223,15 @@
   }
   if (wantDocked && !isBook() && (state.view === 'workbook' || state.view === 'detail' || state.view === 'pdf')) { state.docked = true; }
   ensureTab();
+  // `from` (Home, Bible Studies, …): rebuild the back trail, so the page's back button returns there.
+  // Deeper pages (video, workbook, PDF) step back to the item's detail page first, then the library page.
+  {
+    const from = params.get('from');
+    if (LIB_LABEL[from] && !isLib()) {
+      state.history = [{ item: state.item, view: from, label: LIB_LABEL[from], key: `lib|${from}` }];
+      if (state.view !== 'detail' && !isBook()) state.history.push({ item: state.item, view: 'detail', label: IT().title, key: [state.item, 'detail', ''].join('|') });
+    }
+  }
   if (V2) { Object.values(ITEMS).forEach((it) => { if (it.expanded && it.current) it.expanded.add(it.current); }); params.delete('pdf'); }
   else if (GROUPED || TEST.openCurrent) Object.values(ITEMS).forEach((it) => { if (it.expanded && it.current && it.sessions[it.current - 1].contents.length) it.expanded.add(it.current); }); // open on the current session
   // Shared links (test variants): restore exact progress — which sessions are done, how far each video got,
