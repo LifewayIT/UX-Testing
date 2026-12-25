@@ -226,8 +226,12 @@
     }
     // Where you came into this item from (Home, Bible Studies, …), so a shared link's back button goes there
     if (!isLib()) {
-      const fromLib = [...state.history].reverse().find((e) => LIB_LABEL[e.view]);
-      if (fromLib) p.set('from', fromLib.view);
+      const h = state.history, li = h.map((e) => !!LIB_LABEL[e.view]).lastIndexOf(true);
+      if (li >= 0) {
+        p.set('from', h[li].view);
+        // Only add the detail-page step if you actually passed through it on the way here
+        if (state.view !== 'detail' && h.slice(li + 1).some((e) => e.view === 'detail' && e.item === state.item)) p.set('via', 'detail');
+      }
     }
     if (state.playing) p.set('playing', '1');
     if (state.docked) p.set('docked', '1');
@@ -3224,12 +3228,12 @@
   if (wantDocked && !isBook() && (state.view === 'workbook' || state.view === 'detail' || state.view === 'pdf')) { state.docked = true; }
   ensureTab();
   // `from` (Home, Bible Studies, …): rebuild the back trail, so the page's back button returns there.
-  // Deeper pages (video, workbook, PDF) step back to the item's detail page first, then the library page.
+  // `via=detail`: you went through the item's detail page on the way (e.g. Home → study → video), so back steps there first.
   {
     const from = params.get('from');
     if (LIB_LABEL[from] && !isLib()) {
       state.history = [{ item: state.item, view: from, label: LIB_LABEL[from], key: `lib|${from}` }];
-      if (state.view !== 'detail' && !isBook()) state.history.push({ item: state.item, view: 'detail', label: IT().title, key: [state.item, 'detail', ''].join('|') });
+      if (params.get('via') === 'detail' && state.view !== 'detail' && !isBook()) state.history.push({ item: state.item, view: 'detail', label: IT().title, key: [state.item, 'detail', ''].join('|') });
     }
   }
   if (V2) { Object.values(ITEMS).forEach((it) => { if (it.expanded && it.current) it.expanded.add(it.current); }); params.delete('pdf'); }
